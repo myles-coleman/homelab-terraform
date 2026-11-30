@@ -58,6 +58,16 @@ inputs = {
       external_host = "https://copyparty.${local.common_inputs.domain}"
       groups        = ["homelab"]
     }
+    # Longhorn has no authentication of its own. The gate is the only login in
+    # front of a UI that can delete volumes, so it is deliberately in the same
+    # group as the rest of the homelab rather than being left unauthenticated on
+    # the LAN.
+    longhorn = {
+      name          = "Longhorn"
+      slug          = "longhorn"
+      external_host = "https://longhorn.${local.common_inputs.domain}"
+      groups        = ["homelab"]
+    }
   }
 }
 

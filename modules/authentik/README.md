@@ -11,6 +11,7 @@ over its API.
 | Object | Purpose |
 |---|---|
 | `authentik_group` | group per `var.groups` key |
+| `data.authentik_group` | group per `var.existing_groups` key, read but not managed |
 | `authentik_provider_proxy` | one proxy provider per application, `forward_single` by default |
 | `authentik_application` | the app itself; no `group` field, so it is not auto-published to anyone |
 | `authentik_policy_binding` | one per (application, group) pair — this is what grants access |
@@ -55,14 +56,33 @@ terragrunt apply                  # local first apply only
 
 After that, CI plans every branch push and applies from `main`.
 
+## Applications that keep their own login
+
+Some backends authenticate independently of Authentik. When that authentication is
+HTTP Basic, the outpost can satisfy it: set `basic_auth = { enabled = true }` on the
+application and the outpost returns an `Authorization` header on the auth response.
+The Traefik middleware in that application's namespace must also list `authorization`
+in `authResponseHeaders`, or the credential stops at the ingress and the backend
+answers `401` behind a successful login.
+
+The credential itself is read from the allowed group's `app_username` /
+`app_password` attributes (configurable per application). Those attributes are a
+secret, so such a group is **not** declared under `groups` — it is listed under
+`existing_groups` and created in the UI instead. That is deliberate: managing it here
+would put the password in this unit's state, which is the one thing every other
+credential in this repository is arranged to avoid.
+
 ## Adding an application
 
 1. Add an entry to `applications` in `terragrunt.hcl` with `external_host` and the
    `groups` allowed to reach it.
 2. Declare any new group under `groups`; a reference to an undeclared group fails
-   the `check` block in `policies.tf`.
+   the `check` block in `policies.tf`. If the group already exists and holds
+   secret attributes, list it under `existing_groups` instead.
 3. Add the `authentik` forwardAuth middleware to that app's `IngressRoute` in the
-   cluster repo, and route the hostname through the tunnel.
+   cluster repo, and route the hostname through the tunnel. If the application
+   keeps its own HTTP Basic auth, also add `authorization` to that namespace's
+   middleware copy and set `basic_auth` on the application here.
 4. Outpost configuration is derived: the `authentik_outpost` resource rebuilds its
    `protocol_providers` list from every provider, so no manual outpost edit is
    needed.

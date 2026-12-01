@@ -13,11 +13,21 @@ locals {
   ]...)
 }
 
+# One id map over both group sources, so a binding does not care whether the
+# group is declared here or only read: managed groups come from the resource,
+# existing ones from the data source.
+locals {
+  group_ids = merge(
+    { for key, group in authentik_group.this : key => group.id },
+    { for key, group in data.authentik_group.existing : key => group.id },
+  )
+}
+
 resource "authentik_policy_binding" "app_group" {
   for_each = local.app_group_bindings
 
   target = authentik_application.apps[each.value.app].uuid
-  group  = authentik_group.this[each.value.group].id
+  group  = local.group_ids[each.value.group]
   order  = 0
 }
 
@@ -25,9 +35,9 @@ check "every_group_is_declared" {
   assert {
     condition = alltrue([
       for binding in values(local.app_group_bindings) :
-      contains(keys(var.groups), binding.group)
+      contains(concat(keys(var.groups), keys(var.existing_groups)), binding.group)
     ])
-    error_message = "An application references a group that is not declared in var.groups. Declare it there first; the policy binding would otherwise fail with an invalid index."
+    error_message = "An application references a group that is neither declared in var.groups nor listed in var.existing_groups. Add it to one of them first; the policy binding would otherwise fail with an invalid index."
   }
 }
 

@@ -49,6 +49,18 @@ variable "groups" {
   default = {}
 }
 
+variable "existing_groups" {
+  description = "Groups that already exist in Authentik and are not managed here, keyed by the name applications use to reference them. Use this for groups whose attributes hold a secret (such as HTTP-Basic credentials), so the value never enters Terraform state."
+
+  type    = map(string)
+  default = {}
+
+  validation {
+    condition     = alltrue([for key, name in var.existing_groups : name != "" && !contains(keys(var.groups), key)])
+    error_message = "Each existing_groups value must be a non-empty Authentik group name, and its key must not also appear in var.groups: that would create the group in this unit and look it up at the same time."
+  }
+}
+
 variable "applications" {
   description = "Applications to publish through the forward-auth outpost. An application is reachable only by members of the groups listed in groups[]. An empty list means nobody can use it, which is the safe default."
 
@@ -58,6 +70,15 @@ variable "applications" {
     external_host = string
     mode          = optional(string, "forward_single")
     groups        = optional(list(string), [])
+
+    # Set this when the application keeps its own HTTP Basic authentication and
+    # the outpost must satisfy it. The credential lives on the allowed group's
+    # attributes, not here, so nothing secret reaches Terraform state.
+    basic_auth = optional(object({
+      enabled            = optional(bool, true)
+      username_attribute = optional(string, "app_username")
+      password_attribute = optional(string, "app_password")
+    }))
   }))
   default = {}
 

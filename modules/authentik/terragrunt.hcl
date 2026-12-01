@@ -25,6 +25,14 @@ inputs = {
     }
   }
 
+  # Exists in the Authentik UI, not here, because its `attributes` carry the
+  # sandbox's HTTP Basic credential. Declaring it under `groups` would write that
+  # password into this unit's state, so it is read by name instead and only used
+  # to bind the application.
+  existing_groups = {
+    sandbox-users = "sandbox-users"
+  }
+
   # Each application is reachable only by the groups listed here. Adding an app
   # does not expose it: the Traefik HTTPRoute must also carry the shared
   # `authentik` forward-auth Middleware and a ReferenceGrant must name that
@@ -67,6 +75,20 @@ inputs = {
       slug          = "longhorn"
       external_host = "https://longhorn.${local.common_inputs.domain}"
       groups        = ["homelab"]
+    }
+    sandbox = {
+      name          = "Sandbox"
+      slug          = "sandbox"
+      external_host = "https://sandbox.${local.common_inputs.domain}"
+      groups        = ["sandbox-users"]
+
+      # OpenCode keeps its own HTTP Basic authentication, so the outpost has to
+      # satisfy it: the credential comes from the group's app_username /
+      # app_password attributes and is forwarded by the namespace-local Traefik
+      # middleware's `authorization` auth-response header.
+      basic_auth = {
+        enabled = true
+      }
     }
   }
 }

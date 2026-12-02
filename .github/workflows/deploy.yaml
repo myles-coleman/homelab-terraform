@@ -256,7 +256,7 @@ jobs:
       # `modules/tailscale/tailnet.hujson`.
       - name: Tailscale
         if: env.NEEDS_TAILNET == 'true'
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_PLAN_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_PLAN_OAUTH_SECRET }}
@@ -540,7 +540,7 @@ jobs:
       # the kubeconfig dials the kube-vip IP 10.0.0.200:6443 and every other name
       # is public *.cowlab.org resolved over the route.
       - name: Tailscale
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
@@ -613,7 +613,7 @@ jobs:
       # The wildcard *.cowlab.org record still resolves to the MetalLB IP, which
       # is routed over Tailscale.
       - name: Tailscale
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}

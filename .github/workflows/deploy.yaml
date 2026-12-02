@@ -65,7 +65,7 @@ jobs:
       matrix: ${{ steps.units.outputs.matrix }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       # `plan_role` is the unit's plan role name without the `terraform-plan-`
       # family prefix: the unit path with `/` flattened to `-`, which is the
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       # `tofu` only: this job must not drag Terragrunt in, because bootstrap/ has
       # no terragrunt.hcl to run.
@@ -148,7 +148,7 @@ jobs:
       TF_CLI_ARGS_init: "-backend=false"
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       - name: Install Terragrunt and OpenTofu
         uses: gruntwork-io/terragrunt-action@v3.1.0
@@ -223,7 +223,7 @@ jobs:
       NEEDS_TAILNET: ${{ !contains(fromJSON('["cloudflare","s3-backups","tailscale"]'), matrix.module) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v5.1.1
@@ -400,7 +400,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v5.1.1
@@ -520,7 +520,7 @@ jobs:
       TAILSCALE_OAUTH_CLIENT_SECRET: ${{ secrets.TS_TF_OAUTH_SECRET }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v5.1.1
@@ -606,7 +606,7 @@ jobs:
       SIGNOZ_ACCESS_TOKEN: ${{ secrets.SIGNOZ_ACCESS_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v6.1.0
 
       # Same Tailscale and DNS setup as the plan/apply jobs; see the comments
       # there for why --accept-dns=false and the replaced /etc/resolv.conf matter.

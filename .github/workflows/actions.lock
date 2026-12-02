@@ -6,8 +6,7 @@ workflows:
     '.github/workflows/deploy.yaml':
         - 'actions/checkout@v6.0.1'
         - 'aws-actions/configure-aws-credentials@v5.1.1'
-        - 'gruntwork-io/terragrunt-action@v3.0.2'
-        - 'gruntwork-io/terragrunt-action@v3.1.0'
+        - 'gruntwork-io/terragrunt-action@v3.4.1'
         - 'liatrio/terraform-change-pr-commenter@v1.14.2'
         - 'opentofu/setup-opentofu@v2.0.2'
         - 'tailscale/github-action@v4.1.1'
@@ -45,23 +44,16 @@ dependencies:
         commit: 'sha1-61815dcd50bd041e203e49132bacad1fd04d2708'
         owner_id: 57468012
         repo_id: 220391287
-    'gruntwork-io/terragrunt-action@v3.0.2':
-        ref: 'v3.0.2'
-        commit: 'sha1-95fc057922e3c3d4cc021a81a213f088f333ddef'
+    'gruntwork-io/terragrunt-action@v3.4.1':
+        ref: 'v3.4.1'
+        commit: 'sha1-8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077'
         owner_id: 17118990
         repo_id: 650992015
         uses:
-            - 'jdx/mise-action@v2'
-    'gruntwork-io/terragrunt-action@v3.1.0':
-        ref: 'v3.1.0'
-        commit: 'sha1-5e86476ca61eaf74adb9c0525745f29f921f2199'
-        owner_id: 17118990
-        repo_id: 650992015
-        uses:
-            - 'jdx/mise-action@v2'
-    'jdx/mise-action@v2':
-        ref: 'v2'
-        commit: 'sha1-c37c93293d6b742fc901e1406b8f764f6fb19dac'
+            - 'jdx/mise-action@c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4'
+    'jdx/mise-action@c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4':
+        ref: 'v4.0.0'
+        commit: 'sha1-c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4'
         owner_id: 216188
         repo_id: 738284564
     'liatrio/terraform-change-pr-commenter@v1.14.2':

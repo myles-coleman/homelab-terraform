@@ -66,6 +66,21 @@ inputs = {
       external_host = "https://copyparty.${local.common_inputs.domain}"
       groups        = ["homelab"]
     }
+    # The second Homepage instance — the gated launcher for the four apps that
+    # work from outside. It is an application like any other here: the gate is
+    # the forward-auth outpost, and the four tiles behind it point at hosts that
+    # keep their own sign-in (Seerr, Jellyfin), so this protects the page, not
+    # the apps it links to.
+    #
+    # `home` is a resource address, not a display name: renaming the key destroys
+    # and recreates this provider, the application and its policy binding, which
+    # is a window in which nothing on the host can authenticate.
+    home = {
+      name          = "Home"
+      slug          = "home"
+      external_host = "https://home.${local.common_inputs.domain}"
+      groups        = ["homelab"]
+    }
     # Longhorn has no authentication of its own. The gate is the only login in
     # front of a UI that can delete volumes, so it is deliberately in the same
     # group as the rest of the homelab rather than being left unauthenticated on

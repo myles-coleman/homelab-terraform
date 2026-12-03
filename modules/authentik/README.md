@@ -79,8 +79,12 @@ credential in this repository is arranged to avoid.
 2. Declare any new group under `groups`; a reference to an undeclared group fails
    the `check` block in `policies.tf`. If the group already exists and holds
    secret attributes, list it under `existing_groups` instead.
-3. Add the `authentik` forwardAuth middleware to that app's `IngressRoute` in the
-   cluster repo, and route the hostname through the tunnel. If the application
+3. Add the `authentik` forwardAuth middleware to that app's `HTTPRoute` in the cluster repo —
+   specifically, a namespace-local copy of `manifests/cluster/traefik/middleware-authentik.yaml`
+   in the route's own namespace (Traefik resolves `ExtensionRef` in the route's namespace), plus
+   the `/outpost.goauthentik.io` route and a `ReferenceGrant` entry in
+   `homelab-cluster/manifests/cluster/authentik/referencegrant-outpost.yaml`. Route the hostname
+   through the tunnel. If the application
    keeps its own HTTP Basic auth, also add `authorization` to that namespace's
    middleware copy and set `basic_auth` on the application here.
 4. Outpost configuration is derived: the `authentik_outpost` resource rebuilds its

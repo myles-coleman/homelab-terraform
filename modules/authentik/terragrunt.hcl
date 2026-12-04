@@ -66,21 +66,13 @@ inputs = {
       external_host = "https://copyparty.${local.common_inputs.domain}"
       groups        = ["homelab"]
     }
-    # The second Homepage instance — the gated launcher for the four apps that
-    # work from outside. It is an application like any other here: the gate is
-    # the forward-auth outpost, and the four tiles behind it point at hosts that
-    # keep their own sign-in (Seerr, Jellyfin), so this protects the page, not
-    # the apps it links to.
+    # `home.cowlab.org` (the second Homepage instance) deliberately has no entry
+    # here. It is a public launcher: four plain links, no widget or data path,
+    # and the tiles' target hosts carry their own gates. Adding an application
+    # for it would put the page back behind the outpost while the HTTPRoute in
+    # homelab-cluster no longer references the middleware, which is the state
+    # where the two repositories disagree about whether the host is public.
     #
-    # `home` is a resource address, not a display name: renaming the key destroys
-    # and recreates this provider, the application and its policy binding, which
-    # is a window in which nothing on the host can authenticate.
-    home = {
-      name          = "Home"
-      slug          = "home"
-      external_host = "https://home.${local.common_inputs.domain}"
-      groups        = ["homelab"]
-    }
     # Longhorn has no authentication of its own. The gate is the only login in
     # front of a UI that can delete volumes, so it is deliberately in the same
     # group as the rest of the homelab rather than being left unauthenticated on

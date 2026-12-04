@@ -41,8 +41,19 @@ Two invariants keep that funnel safe:
   launcher and its own Authentik profile; it is not an administrator and is in no
   group by default.
 
-Because signup is public, rate limiting and a CAPTCHA stage on the enrollment
-flow are the next hardening steps if the endpoint is ever flooded.
+Because signup is public, the login and flow endpoints are rate limited at the
+Cloudflare edge, and the enrollment flow carries a managed challenge. The
+Authentik-native CAPTCHA stage is stronger but needs a Turnstile widget and both
+keys provisioned through Vaultwarden; it is a follow-up, not a substitute.
+
+### Enrollment notifications
+
+`notifications.tf` creates a **local** notification transport, an Event Matcher
+policy for `authentik.core` / `authentik_core.user` / `model_created`, and a
+notification rule whose destination is the built-in `authentik Admins` group. A
+new account raises a notice in Authentik's notification bell for those admins;
+no SMTP or webhook is required. Moving it to email or a chat webhook is a
+transport change, not a rule change.
 
 ## Prerequisites, in order
 

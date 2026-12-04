@@ -3,25 +3,6 @@ variable "authentik_url" {
   type        = string
 }
 
-variable "allowed_emails" {
-  description = "Email addresses permitted to complete source enrollment. Same list the Cloudflare Access policy admits. An empty list fails the plan rather than silently denying everyone."
-
-  type = list(string)
-
-  validation {
-    condition     = length(var.allowed_emails) > 0
-    error_message = "allowed_emails is empty, so the enrollment policy would deny every Google account including your own. ALLOWED_EMAILS is a repository secret: restore it (gh secret set ALLOWED_EMAILS) and re-plan."
-  }
-
-  validation {
-    condition = alltrue([
-      for email in var.allowed_emails :
-      trimspace(email) != "" && can(regex("^[^@,;\\s]+@[^@,;\\s]+\\.[^@,;\\s]+$", email))
-    ])
-    error_message = "Every entry in ALLOWED_EMAILS must be a plain email address. Got: ${jsonencode(var.allowed_emails)}."
-  }
-}
-
 variable "authentik_token" {
   description = "Authentik API token. Supplied at run time from TF_VAR_authentik_token, which CI maps from the AUTHENTIK_TOKEN secret. Never set it in a file."
   type        = string
@@ -62,7 +43,7 @@ variable "existing_groups" {
 }
 
 variable "applications" {
-  description = "Applications to publish through the forward-auth outpost. An application is reachable only by members of the groups listed in groups[]. An empty list means nobody can use it, which is the safe default."
+  description = "Applications to publish through the forward-auth outpost. An application is reachable by members of the groups listed in groups[], or by any authenticated user when any_authenticated = true. An empty groups list with any_authenticated unset means nobody can use it, which is the safe default."
 
   type = map(object({
     name          = string
@@ -70,6 +51,12 @@ variable "applications" {
     external_host = string
     mode          = optional(string, "forward_single")
     groups        = optional(list(string), [])
+
+    # Admit every user who completed enrollment, not just a group. This is for
+    # the public launcher only: it is the landing page of the enrollment funnel,
+    # while `homelab` remains the allowlist for the applications that matter.
+    # Mutually exclusive with `groups`, which would be redundant.
+    any_authenticated = optional(bool, false)
 
     # Set this when the application keeps its own HTTP Basic authentication and
     # the outpost must satisfy it. The credential lives on the allowed group's
@@ -81,6 +68,14 @@ variable "applications" {
     }))
   }))
   default = {}
+
+  validation {
+    condition = alltrue([
+      for app in var.applications :
+      !(app.any_authenticated && length(app.groups) > 0)
+    ])
+    error_message = "An application must set either groups or any_authenticated, not both. any_authenticated already admits every enrolled user, so a group list adds nobody."
+  }
 
   validation {
     condition = alltrue([

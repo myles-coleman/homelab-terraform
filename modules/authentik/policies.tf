@@ -1,5 +1,5 @@
-# One binding per (application, group) pair. This is the module's authorization
-# model: an application with an empty `groups` list gets no binding, so
+# Authorization is expressed as policy bindings. An application with neither a
+# group binding nor `any_authenticated` gets no binding, so
 # `policy_engine_mode = "any"` admits nobody. Fail closed.
 locals {
   app_group_bindings = merge([
@@ -41,32 +41,31 @@ check "every_group_is_declared" {
   }
 }
 
-# Enrollment allowlist.
+# The launcher's audience is "anyone with an account", which no group can
+# express: enrollment is open, and membership of `homelab` is assigned per user
+# afterwards. An application that sets `any_authenticated` gets this one
+# non-group binding instead of the bindings above.
 #
-# The Google source accepts any Google account, so without this anyone on the
-# internet can complete enrollment and create a dormant Authentik account. This
-# bound policy admits only the addresses in ALLOWED_EMAILS — the same list the
-# Cloudflare Access application admits, read from the same repository secret, so
-# the two cannot drift.
-#
-# `oauth_userinfo` is where the OAuth callback puts the provider's raw profile
-# (sources/oauth/views/callback.py passes policy_context={"oauth_userinfo":
-# raw_info}, and the flow manager merges that into the plan context). It is not
-# request.context["source"], which is the Source object itself.
+# `is_authenticated` alone is not enough: a disabled account must not keep a
+# forward-auth session alive, so require `is_active` too.
 locals {
-  enrollment_allowlist_expression = format(
-    "return request.context.get('oauth_userinfo', {}).get('email', '').lower() in %s",
-    jsonencode([for email in var.allowed_emails : lower(trimspace(email))]),
-  )
+  any_authenticated_apps = {
+    for app_key, app in var.applications : app_key => app
+    if app.any_authenticated
+  }
 }
 
-resource "authentik_policy_expression" "enrollment_allowlist" {
-  name       = "source-enrollment-email-allowlist"
-  expression = local.enrollment_allowlist_expression
+resource "authentik_policy_expression" "any_authenticated" {
+  count = length(local.any_authenticated_apps) > 0 ? 1 : 0
+
+  name       = "application-any-authenticated"
+  expression = "return request.user.is_authenticated and request.user.is_active"
 }
 
-resource "authentik_policy_binding" "enrollment_allowlist" {
-  target = data.authentik_flow.enrollment.id
-  policy = authentik_policy_expression.enrollment_allowlist.id
+resource "authentik_policy_binding" "app_any_authenticated" {
+  for_each = local.any_authenticated_apps
+
+  target = authentik_application.apps[each.key].uuid
+  policy = one(authentik_policy_expression.any_authenticated[*].id)
   order  = 0
 }

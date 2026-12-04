@@ -33,15 +33,18 @@ data "authentik_flow" "invalidation" {
   }
 }
 
-# The flow every source runs to create a first-time user. The enrollment policy
-# binds to this.
+# The flow every source runs to create a first-time user. It is not bound to a
+# policy: open enrollment is the intended signup path, and access to the apps
+# that matter is still expressed as `homelab` policy bindings. Assert the flow
+# exists anyway, because a missing flow would otherwise surface only as a failed
+# Google login with nothing in this unit to explain it.
 data "authentik_flow" "enrollment" {
   slug = "default-source-enrollment"
 
   lifecycle {
     postcondition {
       condition     = self.id != null && self.id != ""
-      error_message = "No Authentik flow matched slug \"default-source-enrollment\". The enrollment allowlist policy cannot be bound without it."
+      error_message = "No Authentik flow matched slug \"default-source-enrollment\". Open enrollment depends on it; either Authentik is unreachable or its default blueprint has not been applied."
     }
   }
 }

@@ -10,5 +10,6 @@ resource "authentik_application" "apps" {
   # Deliberately no `group`: that field puts every user of a group into the app
   # launcher regardless of policy. Authorization is expressed as policy bindings
   # in policies.tf instead, so an application is reachable only by the groups
-  # named in its `groups` list.
+  # named in its `groups` list, or by any enrolled user when `any_authenticated`
+  # is set.
 }

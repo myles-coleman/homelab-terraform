@@ -13,6 +13,10 @@
 # 10-second period and a 10-second mitigation timeout, so use 10 requests per
 # 10 seconds (~60/min) and a 10-second block: far above a human login and far
 # below a scripted attempt.
+#
+# The flow executor is served at /if/flow/<slug>/, not /flows/: the latter is
+# the API-ish prefix this rule used to match and answers 404, so the rule was
+# throttling nothing on the login path. Verified against the live instance.
 resource "cloudflare_ruleset" "authentik_rate_limit" {
   zone_id = cloudflare_zone.cowlab.id
   name    = "authentik login rate limit"
@@ -23,7 +27,7 @@ resource "cloudflare_ruleset" "authentik_rate_limit" {
     action      = "block"
     description = "Throttle Authentik login and OAuth entry points per source IP"
     enabled     = true
-    expression  = "(http.host eq \"auth.cowlab.org\" and (starts_with(http.request.uri.path, \"/source/oauth/\") or starts_with(http.request.uri.path, \"/flows/\")))"
+    expression  = "(http.host eq \"auth.cowlab.org\" and (starts_with(http.request.uri.path, \"/source/oauth/\") or starts_with(http.request.uri.path, \"/if/flow/\")))"
     ratelimit = {
       characteristics     = ["cf.colo.id", "ip.src"]
       period              = 10
@@ -46,5 +50,30 @@ resource "cloudflare_ruleset" "authentik_admin_challenge" {
     description = "Challenge the Authentik admin interface; login flows and API stay exempt"
     enabled     = true
     expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/admin\"))"
+  }]
+}
+
+# CAPTCHA on the open enrollment flow.
+#
+# Authentik's native CAPTCHA stage is the stronger control, but it needs a
+# Cloudflare Turnstile widget and both keys provisioned through Vaultwarden; it
+# is tracked separately until those exist. In the meantime this managed
+# challenge makes a script pay for a browser check before it reaches the flow.
+#
+# Scoped to the enrollment flow only, so existing users signing in through
+# /if/flow/default-authentication-flow/ are untouched. The OAuth callback path
+# is also untouched: the challenge runs once, after Google redirects back, and
+# the cf_clearance cookie carries the rest of the flow.
+resource "cloudflare_ruleset" "authentik_enrollment_challenge" {
+  zone_id = cloudflare_zone.cowlab.id
+  name    = "authentik enrollment challenge"
+  kind    = "zone"
+  phase   = "http_request_firewall_custom"
+
+  rules = [{
+    action      = "managed_challenge"
+    description = "Challenge the open enrollment flow"
+    enabled     = true
+    expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/flow/default-source-enrollment\"))"
   }]
 }

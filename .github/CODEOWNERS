@@ -1,0 +1,3 @@
+# Every path in this repository is owned by the maintainer. A pull request needs an
+# approving plan review and the CI checks; CODEOWNERS routes the review request.
+* @myles-coleman

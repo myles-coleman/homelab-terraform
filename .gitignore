@@ -13,3 +13,8 @@ tfplan*
 # commit. bootstrap/_backend.tf is hand-written plain OpenTofu and stays tracked.
 modules/**/_backend.tf
 modules/**/_provider.tf
+
+# Editor files
+.DS_Store
+.idea/
+*.swp

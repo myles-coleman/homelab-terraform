@@ -5,24 +5,15 @@ root that manages homelab infrastructure for `cowlab.org`.
 
 ## Layout
 
-```
-root.hcl                       # shared Terragrunt root: OpenTofu binary + S3 remote state
-common-inputs.yaml             # shared inputs read by every unit
-bootstrap/                     # plain Terraform, not Terragrunt: state bucket, OIDC provider, roles
-modules/terragrunt.hcl         # include-only stub; every unit reaches root.hcl through it
-modules/cloudflare/            # DNS records, zone, tunnel, Access
-modules/argocd-install/        # ArgoCD Helm install
-modules/argocd-configure/      # ArgoCD bootstrap configuration
-modules/s3-backups/            # backup bucket + lifecycle policy
-modules/signoz-alerts/         # SigNoz alert rules for the sandbox + Strata (has its own README)
-modules/signoz-dashboards/     # declarative SigNoz dashboards (has its own README)
-modules/tailscale/             # tailnet policy file + CI OAuth clients (has its own README)
-scripts/                       # signoz-dashboard-smoke.sh
-.github/workflows/deploy.yaml  # format, validate on PR, plan on push, apply on main
-.github/workflows/secrets.yaml # gitleaks gate over the full history
-.github/workflows/actions.lock # generated: pins every action the workflows use
-.github/workflows/verify-lockfile.yml # fails CI when the lockfile is stale
-```
+- `root.hcl` — shared Terragrunt root: OpenTofu binary and S3 remote state; `common-inputs.yaml` holds the shared values.
+- `modules/<unit>/` — one unit and one state key each (`cloudflare`, `argocd-install`, `argocd-configure`, `s3-backups`,
+  `signoz-alerts`, `signoz-dashboards`, `tailscale`); `modules/terragrunt.hcl` is the include-only stub every unit reaches
+  `root.hcl` through.
+- `bootstrap/` — plain OpenTofu, not Terragrunt: state bucket, OIDC provider, plan roles and the apply role; hand-applied.
+- `scripts/` — `signoz-dashboard-smoke.sh`. `.github/workflows/` — validate/plan/apply (`deploy.yaml`), gitleaks
+  (`secrets.yaml`), the generated `actions.lock` and `verify-lockfile.yml`.
+- `docs/` — [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) (units, state and trust model) and
+  [`DEVELOPMENT.md`](docs/DEVELOPMENT.md) (the local loop and exact commands).
 
 Each directory under `modules/` is its own unit with its own state key
 (`${path_relative_to_include()}/terraform.tfstate`), so units apply independently and one
@@ -140,7 +131,7 @@ lockfile covers, the lockfile is the pin, and it also covers what inline SHA pin
   neither matrix in `deploy.yaml` lists modules by hand.
 - Keep the formatters clean: `tofu fmt -check -recursive` (enforced by CI) and
   `terragrunt hcl format --check` (enforced by the `terragrunt_fmt` pre-commit hook).
-- Keep the infrastructure arm64-compatible: the cluster is 4x Raspberry Pi 5.
+- Keep the infrastructure arm64-compatible: the cluster is 5x Raspberry Pi 5.
 
 ### Ask first
 
@@ -227,3 +218,14 @@ a generated file. Change the generating block and the next run produces the new 
   `.github/workflows/secrets.yaml`, which has no `paths` filter on purpose. `detect-private-key`
   also runs, and `.gitignore` covers `.env`. If a new secret is needed, add it as an Actions
   secret and reference it from the `deploy.yaml` env block — not from a committed file.
+
+## Change workflow
+
+- **Branches**: `<type>/<short-slug>` (`fix/plan-role-scope`, `feat/new-unit`), one topic per branch.
+- **Commits**: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`), scoped to the unit
+  where it helps (`fix(cloudflare): ...`); 76 of the last 78 subjects already follow this.
+- **Before a PR**: `tofu fmt -check -recursive`, `terragrunt hcl format --check`, and the
+  backend-less validate in each changed unit — see `docs/DEVELOPMENT.md` for the exact sequence.
+- **Docs stay current**: update `README.md`, `docs/ARCHITECTURE.md` and the affected unit README in
+  the same change. A stale doc is a bug, and CI does not catch it.
+

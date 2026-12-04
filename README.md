@@ -49,6 +49,26 @@ runs `tofu apply`.
   and `10.0.0.200` (kube-vip, the Kubernetes API). Public `*.cowlab.org` names resolve to
   `10.0.0.99`.
 
+## Getting started
+
+A fresh clone needs the pinned toolchain, the git hooks, and one backend-less validate to
+prove it works:
+
+```bash
+# OpenTofu 1.11.x and Terragrunt 0.97.x, the versions CI pins
+nix shell nixpkgs#opentofu nixpkgs#terragrunt -c terragrunt --version
+
+pre-commit install
+pre-commit run --all-files
+
+cd modules/signoz-alerts
+terragrunt init -backend=false && tofu init -backend=false && tofu validate
+```
+
+The validate path needs no AWS credentials. A plan does (see Requirements), and
+`docs/DEVELOPMENT.md` covers the full local loop. `docs/ARCHITECTURE.md` explains the unit,
+state and trust model.
+
 ## Usage
 
 Unit-scoped commands run from the unit directory:
@@ -135,4 +155,5 @@ force-added. The generate blocks never interpolate a credential, so nothing that
 the environment can reach the tree.
 
 [`AGENTS.md`](AGENTS.md) carries the fuller operating guidance, boundaries, and glossary
-for coding agents.
+for coding agents; [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) carry the design and the day-to-day commands.

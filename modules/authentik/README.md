@@ -20,25 +20,28 @@ over its API.
 An application with an empty `groups` list and `any_authenticated` unset gets
 **no** policy binding, so `policy_engine_mode = "any"` admits nobody. Setting
 `any_authenticated = true` binds an expression policy that admits any active,
-authenticated user; only the public launcher uses it. Adding an app to this file
-does not expose it either way: the app's Traefik `HTTPRoute` must also carry the
-`authentik` middleware, and the Cloudflare tunnel must route its hostname.
+authenticated user; no application uses it at present — the launcher is gated by
+`homelab` like everything else. Adding an app to this file does not expose it
+either way: the app's Traefik `HTTPRoute` must also carry the `authentik`
+middleware, and the Cloudflare tunnel must route its hostname.
 
 ## Enrollment
 
-Enrollment is **open**: the Google source accepts any Google account, and the
-new user lands on `home.cowlab.org` because that application has
-`any_authenticated = true`. This is deliberate — the Authentik user list is the
-place a signup is seen before that person asks for access to anything. Everything
-that matters is still gated by `homelab`, assigned per user after the fact.
+Enrollment is **open**: the Google source accepts any Google account. The new
+account is created with no groups, so it reaches **nothing** — including
+`home.cowlab.org`, which is behind `homelab` like every other application. The
+first request after enrollment is a `403`, and that is the intended state: the
+Authentik user list is where a signup is seen (and notified, see
+`notifications.tf`), and the operator adds the person to `homelab` when access is
+granted.
 
 Two invariants keep that funnel safe:
 
 - The enrollment blueprint in `homelab-cluster` must **not** set
   `create_users_group`. Auto-adding every enrollee to `homelab` would turn open
   signup into access to every gated application.
-- An enrolled account is created as `user_type: internal`, so it can use the
-  launcher and its own Authentik profile; it is not an administrator and is in no
+- An enrolled account is created as `user_type: internal`, so it can use its own
+  Authentik profile; it is not an administrator and is in no
   group by default.
 
 Because signup is public, the login and flow endpoints are rate limited at the
@@ -108,8 +111,9 @@ credential in this repository is arranged to avoid.
 ## Adding an application
 
 1. Add an entry to `applications` in `terragrunt.hcl` with `external_host` and
-   either the `groups` allowed to reach it or `any_authenticated = true` for the
-   public launcher. The two are mutually exclusive.
+   the `groups` allowed to reach it. `any_authenticated = true` is available for
+   an app that must be reachable by any enrolled account, but nothing currently
+   uses it and the two are mutually exclusive.
 2. Declare any new group under `groups`; a reference to an undeclared group fails
    the `check` block in `policies.tf`. If the group already exists and holds
    secret attributes, list it under `existing_groups` instead.

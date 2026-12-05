@@ -23,7 +23,7 @@ so a new unit needs no workflow edit.
 
 | Unit | Manages |
 | --- | --- |
-| `modules/cloudflare/` | The `cowlab.org` zone and its DNS records, a Cloudflare tunnel with an Access application, and Google as a Zero Trust identity provider. |
+| `modules/cloudflare/` | The `cowlab.org` zone and its DNS records, a Cloudflare tunnel with an Access application, Google as a Zero Trust identity provider, and Email Routing for `privacy@cowlab.org`. |
 | `modules/argocd-install/` | ArgoCD: namespace, Helm release, and the OIDC client secret for its SSO configuration. |
 | `modules/argocd-configure/` | The ArgoCD `bootstrap` Application that hands off to `homelab-cluster`. Depends on `argocd-install`. |
 | `modules/authentik/` | Declarative Authentik configuration — groups, forward-auth proxy providers, the applications that use them, and the Traefik outpost. It does **not** deploy Authentik; the server, Postgres and Redis come from `homelab-cluster`. See [`modules/authentik/README.md`](modules/authentik/README.md). |
@@ -38,6 +38,20 @@ per unit, and the administrative apply role that everything else assumes. CI nev
 but it does plan it: every push plans `bootstrap/` with `terraform-plan-bootstrap` and comments
 the diff on the branch's pull request, so a trust-policy change is reviewed before a human
 runs `tofu apply`.
+
+## Email Routing arrives in two applies
+
+`modules/cloudflare/email.tf` enables Email Routing and creates the destination address for
+`privacy@cowlab.org`; `modules/cloudflare/email-rule.tf` adds the forward rule. They are
+separate on purpose: Cloudflare rejects a forward rule whose destination is not yet verified,
+and this repository applies on merge, so a single apply would fail on `main` between creating
+the address and someone clicking the verification link Cloudflare emails. Merge phase 1, click
+the link, then merge phase 2. Until the rule exists, mail to the domain has nothing to match and
+is rejected — the same state as before Email Routing was enabled.
+
+The MX and SPF records that Email Routing adds are owned by the service, not declared here.
+`email_routing_forward_to` is a public address and is committed in the unit's inputs; the
+verification link, not the value, is the thing that needs a human.
 
 ## Requirements
 

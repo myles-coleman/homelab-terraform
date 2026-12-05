@@ -139,6 +139,7 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: "placeholder"
       GOOGLE_OAUTH_CLIENT_SECRET: "placeholder"
       ALLOWED_EMAILS: "nobody@example.invalid"
+      GOOGLE_SITE_VERIFICATION: ""
       SIGNOZ_ENDPOINT: "https://signoz.invalid"
       SIGNOZ_ACCESS_TOKEN: "placeholder"
       TAILSCALE_OAUTH_CLIENT_ID: "placeholder"
@@ -201,6 +202,11 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Public Search Console token for the cowlab.org TXT record (see
+      # modules/cloudflare/records.tf). A repository *variable*, not a secret:
+      # the value is served in DNS. Empty means no TXT record is created, so an
+      # unset variable is a no-op rather than a plan failure.
+      GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       # The authentik unit's provider takes its token as a required argument, so
       # OpenTofu resolves it from this input variable. Units that declare no such
       # variable ignore it. The secret name stays AUTHENTIK_TOKEN.
@@ -506,6 +512,11 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Public Search Console token for the cowlab.org TXT record (see
+      # modules/cloudflare/records.tf). A repository *variable*, not a secret:
+      # the value is served in DNS. Empty means no TXT record is created, so an
+      # unset variable is a no-op rather than a plan failure.
+      GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       # The authentik unit's provider takes its token as a required argument, so
       # OpenTofu resolves it from this input variable. Units that declare no such
       # variable ignore it. The secret name stays AUTHENTIK_TOKEN.

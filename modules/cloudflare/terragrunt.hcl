@@ -7,6 +7,9 @@ locals {
   google_oauth_client_id     = get_env("GOOGLE_OAUTH_CLIENT_ID")
   google_oauth_client_secret = get_env("GOOGLE_OAUTH_CLIENT_SECRET")
   allowed_emails             = [for email in split(",", get_env("ALLOWED_EMAILS")) : trimspace(replace(email, "\"", ""))]
+  # Public value from Search Console; empty until the domain is verified, and an
+  # empty value creates no TXT record rather than an empty one.
+  google_site_verification = get_env("GOOGLE_SITE_VERIFICATION", "")
 }
 
 inputs = {
@@ -17,6 +20,7 @@ inputs = {
   homelab_ip                 = "10.0.0.150"
   google_oauth_client_id     = local.google_oauth_client_id
   google_oauth_client_secret = local.google_oauth_client_secret
+  google_site_verification   = local.google_site_verification
   allowed_emails             = local.allowed_emails
 }
 

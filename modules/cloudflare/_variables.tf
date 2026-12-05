@@ -36,6 +36,17 @@ variable "google_oauth_client_secret" {
   sensitive   = true
 }
 
+variable "google_site_verification" {
+  description = "Search Console domain-verification token for the zone apex. Public by design (it is published in DNS), so it is a repository variable, not a secret. Empty means the TXT record is not created."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.google_site_verification == "" || startswith(var.google_site_verification, "google-site-verification=")
+    error_message = "google_site_verification must be empty or the full token from Search Console, including the `google-site-verification=` prefix. A bare token silently fails verification."
+  }
+}
+
 variable "allowed_emails" {
   description = "Email addresses allowed to access applications via Cloudflare Access. The only input to the allow policy, so it must be neither empty nor malformed."
   type        = list(string)

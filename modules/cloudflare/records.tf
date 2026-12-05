@@ -51,6 +51,43 @@ resource "cloudflare_dns_record" "lb_wildcard" {
   ttl     = 1
 }
 
+# The public homepage, privacy policy, and terms (homelab-cluster/manifests/cluster/website).
+#
+# This is the host Google's OAuth brand review fetches, so it is the one
+# published host that is deliberately not behind Authentik. `www` is used
+# everywhere in the OAuth console because the apex is not covered by the
+# wildcard record, the tunnel's `*.cowlab.org` ingress rule, or the wildcard
+# certificate -- serving the apex would need three changes, none of which buy
+# anything.
+#
+# The tunnel needs no matching rule: the wildcard ingress already carries it.
+resource "cloudflare_dns_record" "tunnel_www" {
+  zone_id = cloudflare_zone.cowlab.id
+  name    = "www.${var.domain}"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
+
+# Search Console domain verification for cowlab.org, which Google requires before
+# it will review the OAuth app's branding.
+#
+# Created only when the token is set: `GOOGLE_SITE_VERIFICATION` is a repository
+# variable holding the full `google-site-verification=...` string that Search
+# Console displays. The value is public -- it is served in DNS -- so it is not a
+# secret. It is quoted because Cloudflare stores TXT content with its surrounding
+# quotes in the API representation.
+resource "cloudflare_dns_record" "google_site_verification" {
+  count = var.google_site_verification == "" ? 0 : 1
+
+  zone_id = cloudflare_zone.cowlab.id
+  name    = "@"
+  type    = "TXT"
+  content = "\"${var.google_site_verification}\""
+  ttl     = 1
+}
+
 # Tunnel hostnames.
 #
 # These are explicit CNAMEs to the tunnel, so they override the *.cowlab.org

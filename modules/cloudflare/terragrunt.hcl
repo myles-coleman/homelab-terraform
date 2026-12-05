@@ -21,7 +21,11 @@ inputs = {
   google_oauth_client_id     = local.google_oauth_client_id
   google_oauth_client_secret = local.google_oauth_client_secret
   google_site_verification   = local.google_site_verification
-  allowed_emails             = local.allowed_emails
+  # Public, and deliberately committed: Cloudflare emails this inbox a one-time
+  # verification link, and the forward rule cannot be created until it is
+  # clicked. A repository variable would add a step with no secret to protect.
+  email_routing_forward_to = "mylescoleman05@gmail.com"
+  allowed_emails           = local.allowed_emails
 }
 
 generate "provider" {

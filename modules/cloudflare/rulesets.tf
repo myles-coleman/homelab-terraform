@@ -37,43 +37,51 @@ resource "cloudflare_ruleset" "authentik_rate_limit" {
   }]
 }
 
-# Challenge the admin interface at the edge. Browsers solve it invisibly; the
-# login flows and the API are untouched, so this does not affect SSO or CI.
+# Challenge the admin interface and the open enrollment flow at the edge. Browsers
+# solve a managed challenge invisibly; the login flow and the API are untouched, so
+# this does not affect SSO or the Terraform provider's own /api/v3 calls.
+#
+# Both rules live in ONE ruleset because this plan allows a single custom ruleset
+# per zone and phase. A second resource with kind = "zone" and phase =
+# "http_request_firewall_custom" is rejected by the API with
+#
+#   20217: 'zone' is not a valid value for kind because exceeded maximum number
+#          of zone rulesets for phase http_request_firewall_custom
+#
+# which is what #102 hit. Growing the firewall means adding a rule to this list,
+# never adding another resource with the same kind and phase.
+#
+# The resource and its `name` stay as they were even though it now carries two
+# rules: `name` is ForceNew on this resource, so a rename would replace the
+# ruleset, and a replacement would briefly leave this phase with no ruleset at
+# all. Cosmetic accuracy is not worth that window.
+#
+# The enrollment rule is scoped to the enrollment flow, so existing users signing
+# in through /if/flow/default-authentication-flow/ are untouched. The OAuth
+# callback path is also untouched: the challenge runs once, after Google redirects
+# back, and the cf_clearance cookie carries the rest of the flow.
+#
+# Authentik's native CAPTCHA stage is the stronger control, but it needs a
+# Cloudflare Turnstile widget and keys provisioned through Vaultwarden; this is the
+# interim control until those exist.
 resource "cloudflare_ruleset" "authentik_admin_challenge" {
   zone_id = cloudflare_zone.cowlab.id
   name    = "authentik admin challenge"
   kind    = "zone"
   phase   = "http_request_firewall_custom"
 
-  rules = [{
-    action      = "managed_challenge"
-    description = "Challenge the Authentik admin interface; login flows and API stay exempt"
-    enabled     = true
-    expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/admin\"))"
-  }]
-}
-
-# CAPTCHA on the open enrollment flow.
-#
-# Authentik's native CAPTCHA stage is the stronger control, but it needs a
-# Cloudflare Turnstile widget and both keys provisioned through Vaultwarden; it
-# is tracked separately until those exist. In the meantime this managed
-# challenge makes a script pay for a browser check before it reaches the flow.
-#
-# Scoped to the enrollment flow only, so existing users signing in through
-# /if/flow/default-authentication-flow/ are untouched. The OAuth callback path
-# is also untouched: the challenge runs once, after Google redirects back, and
-# the cf_clearance cookie carries the rest of the flow.
-resource "cloudflare_ruleset" "authentik_enrollment_challenge" {
-  zone_id = cloudflare_zone.cowlab.id
-  name    = "authentik enrollment challenge"
-  kind    = "zone"
-  phase   = "http_request_firewall_custom"
-
-  rules = [{
-    action      = "managed_challenge"
-    description = "Challenge the open enrollment flow"
-    enabled     = true
-    expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/flow/default-source-enrollment\"))"
-  }]
+  rules = [
+    {
+      action      = "managed_challenge"
+      description = "Challenge the Authentik admin interface; login flows and API stay exempt"
+      enabled     = true
+      expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/admin\"))"
+    },
+    {
+      action      = "managed_challenge"
+      description = "Challenge the open enrollment flow"
+      enabled     = true
+      expression  = "(http.host eq \"auth.cowlab.org\" and starts_with(http.request.uri.path, \"/if/flow/default-source-enrollment\"))"
+    },
+  ]
 }

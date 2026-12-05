@@ -51,6 +51,11 @@ resource "cloudflare_ruleset" "authentik_rate_limit" {
 # which is what #102 hit. Growing the firewall means adding a rule to this list,
 # never adding another resource with the same kind and phase.
 #
+# The resource and its `name` stay as they were even though it now carries two
+# rules: `name` is ForceNew on this resource, so a rename would replace the
+# ruleset, and a replacement would briefly leave this phase with no ruleset at
+# all. Cosmetic accuracy is not worth that window.
+#
 # The enrollment rule is scoped to the enrollment flow, so existing users signing
 # in through /if/flow/default-authentication-flow/ are untouched. The OAuth
 # callback path is also untouched: the challenge runs once, after Google redirects
@@ -59,18 +64,9 @@ resource "cloudflare_ruleset" "authentik_rate_limit" {
 # Authentik's native CAPTCHA stage is the stronger control, but it needs a
 # Cloudflare Turnstile widget and keys provisioned through Vaultwarden; this is the
 # interim control until those exist.
-#
-# `moved` keeps the existing ruleset object when the resource is renamed from its
-# admin-only name. Deleting and recreating it is not possible while it is the
-# zone's only ruleset in this phase.
-moved {
-  from = cloudflare_ruleset.authentik_admin_challenge
-  to   = cloudflare_ruleset.authentik_edge_challenges
-}
-
-resource "cloudflare_ruleset" "authentik_edge_challenges" {
+resource "cloudflare_ruleset" "authentik_admin_challenge" {
   zone_id = cloudflare_zone.cowlab.id
-  name    = "authentik edge challenges"
+  name    = "authentik admin challenge"
   kind    = "zone"
   phase   = "http_request_firewall_custom"
 

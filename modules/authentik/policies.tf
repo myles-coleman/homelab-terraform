@@ -41,10 +41,10 @@ check "every_group_is_declared" {
   }
 }
 
-# The launcher's audience is "anyone with an account", which no group can
-# express: enrollment is open, and membership of `homelab` is assigned per user
-# afterwards. An application that sets `any_authenticated` gets this one
-# non-group binding instead of the bindings above.
+# An application whose audience is "anyone with an account" cannot express that
+# with a group. Setting `any_authenticated` gives it this one non-group binding
+# instead of the bindings above. Nothing uses it at present: enrollment is open,
+# but an enrollee reaches nothing until `homelab` is assigned by hand.
 #
 # `is_authenticated` alone is not enough: a disabled account must not keep a
 # forward-auth session alive, so require `is_active` too.

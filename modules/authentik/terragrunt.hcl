@@ -24,18 +24,20 @@ inputs = {
     sandbox-users = "sandbox-users"
   }
 
-  # Each application is reachable by the groups listed here, or by any
-  # authenticated user when `any_authenticated = true` (only the launcher does
-  # that). Adding an app does not expose it: the Traefik HTTPRoute must also carry
-  # the shared `authentik` forward-auth Middleware and a ReferenceGrant must name
-  # that route's namespace. For remote access it also needs a proxied DNS record;
-  # the tunnel is a single wildcard rule, so the record is the whole change there.
+  # Each application is reachable by the groups listed here. `any_authenticated`
+  # is still supported for an app that must be reachable by every enrolled
+  # account, but no application uses it now: the launcher is gated like the rest.
+  # Adding an app does not expose it: the Traefik HTTPRoute must also carry the
+  # shared `authentik` forward-auth Middleware and a ReferenceGrant must name that
+  # route's namespace. For remote access it also needs a proxied DNS record; the
+  # tunnel is a single wildcard rule, so the record is the whole change there.
   #
   # Enrollment is open on purpose: the Google source accepts any account, and the
   # user list in Authentik is where a new enrollment is seen before anyone
   # decides whether it joins `homelab`. The enrollment blueprint must therefore
   # keep `create_users_group` unset — auto-adding enrollees to `homelab` would
-  # turn open signup into access to every gated application.
+  # turn open signup into access to every gated application. A new account that
+  # has not been assigned a group reaches nothing, including the launcher.
   #
   # The map keys are resource addresses, not names: `jellyseerr` and `openwebui`
   # are kept as keys because changing a key destroys and recreates the provider,
@@ -65,23 +67,22 @@ inputs = {
       groups        = ["homelab"]
     }
     # The second Homepage instance — the landing page at the end of the
-    # enrollment funnel. `any_authenticated` means every enrolled account can
-    # open it, which is the point: a new signup gets somewhere to land, and the
-    # first request to any other app is still checked against `homelab`.
+    # enrollment funnel — behind the same `homelab` gate as every other app.
     #
-    # The page is safe to show to any account (four plain links, no widget or
-    # data path), and the tiles' target hosts keep their own gates. Do not add
-    # `homelab` back here: a group binding alongside `any_authenticated` is
-    # redundant and the module rejects it.
+    # It was briefly open to any enrolled account so a new signup had somewhere
+    # to land. That made enrollment look like access: an unapproved stranger got
+    # four tiles that all failed on click. Gating it means enrollment creates an
+    # account and nothing else; the 403 page is what an unapproved user sees, and
+    # the fix is the operator adding them to the group, not a second login.
     #
     # `home` is a resource address, not a display name: renaming the key destroys
     # and recreates this provider, the application and its policy binding, which
     # is a window in which nothing on the host can authenticate.
     home = {
-      name              = "Home"
-      slug              = "home"
-      external_host     = "https://home.${local.common_inputs.domain}"
-      any_authenticated = true
+      name          = "Home"
+      slug          = "home"
+      external_host = "https://home.${local.common_inputs.domain}"
+      groups        = ["homelab"]
     }
     # Longhorn has no authentication of its own. The gate is the only login in
     # front of a UI that can delete volumes, so it is deliberately in the same

@@ -147,9 +147,19 @@ jobs:
       # `terragrunt validate` initialises first; without this it would talk to
       # the S3 backend and need AWS credentials, which pull requests never get.
       TF_CLI_ARGS_init: "-backend=false"
+      # Providers are downloaded on every PR (the lock files are gitignored); the
+      # cache step below keeps them across runs on this runner.
+      TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.1
+
+      - name: Cache OpenTofu providers
+        uses: actions/cache@v4.3.0
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tofu-providers-${{ hashFiles('modules/**/*.tf', 'bootstrap/**/*.tf') }}
+          restore-keys: tofu-providers-
 
       - name: Install Terragrunt and OpenTofu
         uses: gruntwork-io/terragrunt-action@v3.1.0

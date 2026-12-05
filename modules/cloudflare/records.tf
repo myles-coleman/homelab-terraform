@@ -76,15 +76,19 @@ resource "cloudflare_dns_record" "tunnel_www" {
 # Created only when the token is set: `GOOGLE_SITE_VERIFICATION` is a repository
 # variable holding the full `google-site-verification=...` string that Search
 # Console displays. The value is public -- it is served in DNS -- so it is not a
-# secret. It is quoted because Cloudflare stores TXT content with its surrounding
-# quotes in the API representation.
+# secret.
+#
+# The content is the raw string, NOT a quoted one. Cloudflare stores exactly what
+# it is given and adds the presentation quotes itself, so wrapping it here made the
+# served value `"\"google-site-verification=...\""` -- a TXT string whose first and
+# last characters are literal quote marks, which Search Console does not match.
 resource "cloudflare_dns_record" "google_site_verification" {
   count = var.google_site_verification == "" ? 0 : 1
 
   zone_id = cloudflare_zone.cowlab.id
   name    = var.domain
   type    = "TXT"
-  content = "\"${var.google_site_verification}\""
+  content = var.google_site_verification
   ttl     = 1
 }
 

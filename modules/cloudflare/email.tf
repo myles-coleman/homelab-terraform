@@ -27,7 +27,10 @@
 # unaffected.
 resource "cloudflare_email_routing_dns" "cowlab" {
   zone_id = cloudflare_zone.cowlab.id
-  name    = var.domain
+  # `name` is deliberately omitted. It is optional and means "the subdomain to
+  # enable routing on"; for the zone apex, sending the zone name is rejected with
+  # 422 "Invalid Input: must be a subdomains of cowlab.org". Leaving it unset lets
+  # the API use the apex, which is what this zone needs.
 }
 
 # Account-level, reusable across zones, and verified once. The verification link

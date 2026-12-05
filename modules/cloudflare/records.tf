@@ -82,7 +82,7 @@ resource "cloudflare_dns_record" "google_site_verification" {
   count = var.google_site_verification == "" ? 0 : 1
 
   zone_id = cloudflare_zone.cowlab.id
-  name    = "@"
+  name    = var.domain
   type    = "TXT"
   content = "\"${var.google_site_verification}\""
   ttl     = 1

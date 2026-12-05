@@ -203,6 +203,9 @@ a generated file. Change the generating block and the next run produces the new 
   One exception: the `authentik` provider marks its token as a required argument and does
   not read an environment variable itself, so that unit declares a sensitive input variable
   and CI passes it as `TF_VAR_authentik_token`. The value still never reaches a file or state.
+- `GOOGLE_SITE_VERIFICATION` is the one `get_env` value that is **not** a secret: it is the
+  public Search Console token published as an apex TXT record by the `cloudflare` unit. It
+  comes from a repository variable, and an empty value creates no record.
 - In CI these come from GitHub Actions secrets and variables; locally, export them in the
   shell. Never write a value into a `.tf`, `.hcl`, or `.yaml` file.
 - `ALLOWED_EMAILS` is a repository **secret**, not a variable, and it is the only input to the

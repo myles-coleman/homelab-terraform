@@ -113,6 +113,7 @@ committed file.
 | `CLOUDFLARE_API_TOKEN` | `cloudflare` |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | `cloudflare` |
 | `ALLOWED_EMAILS` | `cloudflare` — comma-separated; a repository secret, and an empty or malformed list fails the plan |
+| `GOOGLE_SITE_VERIFICATION` | `cloudflare` — optional repository **variable** (not a secret): the full `google-site-verification=…` token from Search Console, published as a TXT record at the zone apex. Empty creates no record |
 | `SIGNOZ_ENDPOINT`, `SIGNOZ_ACCESS_TOKEN` | `signoz-dashboards` |
 | AWS credentials or OIDC role | S3 remote state, `s3-backups` |
 | `KUBECONFIG` | `argocd-*` only (base64-encoded in CI) |

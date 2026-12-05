@@ -53,6 +53,20 @@ The MX and SPF records that Email Routing adds are owned by the service, not dec
 `email_routing_forward_to` is a public address and is committed in the unit's inputs; the
 verification link, not the value, is the thing that needs a human.
 
+**Token permissions.** The `cloudflare` unit's `CLOUDFLARE_API_TOKEN` needs three write
+permission groups beyond DNS and Access:
+
+| Permission group | Scope | Used for |
+| --- | --- | --- |
+| Zone Settings → Edit | zone | `POST /email/routing/dns`, which enables Email Routing and adds the MX and SPF records |
+| Email Routing Addresses → Edit | account | creating the destination address |
+| Email Routing Rules → Edit | zone | the forward rule in phase 2 |
+
+A plan succeeds with read-only permissions, so a token missing one of these fails only at
+apply, with `403 Forbidden` and `"message":"Authentication error"` naming the Email Routing
+endpoint. Editing an existing token does not change its value, so no GitHub secret update is
+needed and the failed run can be re-run.
+
 ## Requirements
 
 - OpenTofu 1.11.x and Terragrunt 0.97.x, the versions pinned in

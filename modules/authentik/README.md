@@ -49,9 +49,15 @@ keys provisioned through Vaultwarden; it is a follow-up, not a substitute.
 ### Enrollment notifications
 
 `notifications.tf` creates a **local** transport (the Authentik notification
-bell) and a **Discord webhook** transport, an Event Matcher policy for
-`authentik.core` / `authentik_core.user` / `model_created`, and a notification
-rule bound to that policy.
+bell) and a **Discord** transport, an expression policy matching
+`model_created` for `authentik_core.user`, and a notification rule bound to that
+policy.
+
+The Discord transport uses the generic `webhook` mode with a notification property
+mapping, not `webhook_slack`. Authentik's Slack body carries an `attachments`
+array, which Discord interprets as uploaded files and rejects with
+`400 {"attachments": ["0"]}`; the mapping returns the single `content` field
+Discord needs.
 
 The rule's destination is `homelab-notify`, a one-member group holding `myles`,
 not `authentik Admins`. Delivery fans out **per user**: the rule creates one

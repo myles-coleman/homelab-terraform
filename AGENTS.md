@@ -227,6 +227,8 @@ a generated file. Change the generating block and the next run produces the new 
 - **Branches**: `<type>/<short-slug>` (`fix/plan-role-scope`, `feat/new-unit`), one topic per branch.
 - **Commits**: conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`), scoped to the unit
   where it helps (`fix(cloudflare): ...`); 76 of the last 78 subjects already follow this.
+- **Agent-assisted commits**: end the message with `Co-Authored-By: opencode <agent@opencode.ai>`
+  so the history records where an agent did the work.
 - **Before a PR**: `tofu fmt -check -recursive`, `terragrunt hcl format --check`, and the
   backend-less validate in each changed unit — see `docs/DEVELOPMENT.md` for the exact sequence.
 - **Docs stay current**: update `README.md`, `docs/ARCHITECTURE.md` and the affected unit README in

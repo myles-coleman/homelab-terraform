@@ -48,18 +48,29 @@ resource "authentik_event_transport" "discord" {
   send_once   = true
 }
 
-# The rule is bound to an Event Matcher policy rather than an expression: the
-# fields below are exactly "a user was created", which is the matcher's job.
-resource "authentik_policy_event_matcher" "user_created" {
-  name = "enrollment-user-created"
+# The rule is bound to an expression rather than the Event Matcher policy.
+#
+# The matcher compares its `app` field to `Event.app`, which is the emitting
+# middleware (`authentik.events.middleware`), not the model's app label; setting
+# it made the policy never pass. The provider also cannot clear that field on
+# update, so a config with `app` omitted left the old value live and the drift
+# invisible. The expression reads the event context directly — the same fields the
+# matcher's model check uses — and is explicit about "a user was created".
+resource "authentik_policy_expression" "user_created" {
+  name = "enrollment-user-created-expression"
 
-  # `app` is deliberately unset. The matcher compares it to `Event.app`, which is
-  # the emitting middleware (`authentik.events.middleware`), not the model's app
-  # label. Setting it to `authentik.core` made the rule never match: action and
-  # model passed, app did not, and no enrollment notice was ever delivered. The
-  # model alone is the precise filter.
-  model  = "authentik_core.user"
-  action = "model_created"
+  expression = <<-EOT
+    event = request.context.get("event")
+    if not event:
+        return False
+
+    model = event.context.get("model", {})
+    return (
+        event.action == "model_created"
+        and model.get("app") == "authentik_core"
+        and model.get("model_name") == "user"
+    )
+  EOT
 }
 
 resource "authentik_event_rule" "enrollment" {
@@ -71,6 +82,6 @@ resource "authentik_event_rule" "enrollment" {
 
 resource "authentik_policy_binding" "enrollment_event_rule" {
   target = authentik_event_rule.enrollment.id
-  policy = authentik_policy_event_matcher.user_created.id
+  policy = authentik_policy_expression.user_created.id
   order  = 0
 }

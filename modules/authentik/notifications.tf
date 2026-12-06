@@ -51,8 +51,13 @@ resource "authentik_event_transport" "discord" {
 # The rule is bound to an Event Matcher policy rather than an expression: the
 # fields below are exactly "a user was created", which is the matcher's job.
 resource "authentik_policy_event_matcher" "user_created" {
-  name   = "enrollment-user-created"
-  app    = "authentik.core"
+  name = "enrollment-user-created"
+
+  # `app` is deliberately unset. The matcher compares it to `Event.app`, which is
+  # the emitting middleware (`authentik.events.middleware`), not the model's app
+  # label. Setting it to `authentik.core` made the rule never match: action and
+  # model passed, app did not, and no enrollment notice was ever delivered. The
+  # model alone is the precise filter.
   model  = "authentik_core.user"
   action = "model_created"
 }

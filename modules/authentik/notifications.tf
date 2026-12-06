@@ -41,11 +41,30 @@ resource "authentik_event_transport" "local" {
   mode = "local"
 }
 
+# Discord's webhook endpoint is not Slack-compatible enough for the
+# `webhook_slack` mode: Authentik sends a Slack body with an `attachments` array,
+# and Discord answers `400 {"attachments": ["0"]}` because it reads that field as
+# uploaded files. Use the generic webhook mode with a mapping that produces the
+# one field Discord actually needs.
+resource "authentik_property_mapping_notification" "discord" {
+  name = "discord-enrollment-body"
+
+  expression = <<-EOT
+    model = notification.event.context.get("model", {})
+    name = model.get("name") or "unknown"
+    pk = model.get("pk") or "?"
+    return {
+        "content": f"New Authentik enrollment: {name} (pk {pk})"
+    }
+  EOT
+}
+
 resource "authentik_event_transport" "discord" {
-  name        = "homelab-discord"
-  mode        = "webhook_slack"
-  webhook_url = var.discord_webhook_url
-  send_once   = true
+  name                 = "homelab-discord"
+  mode                 = "webhook"
+  webhook_url          = var.discord_webhook_url
+  webhook_mapping_body = authentik_property_mapping_notification.discord.id
+  send_once            = true
 }
 
 # The rule is bound to an expression rather than the Event Matcher policy.

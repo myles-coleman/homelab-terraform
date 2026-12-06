@@ -139,6 +139,7 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: "placeholder"
       GOOGLE_OAUTH_CLIENT_SECRET: "placeholder"
       ALLOWED_EMAILS: "nobody@example.invalid"
+      DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/0/placeholder"
       GOOGLE_SITE_VERIFICATION: ""
       SIGNOZ_ENDPOINT: "https://signoz.invalid"
       SIGNOZ_ACCESS_TOKEN: "placeholder"
@@ -212,6 +213,10 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Enrollment notification webhook. A credential, not a public value: anyone
+      # holding it can post to the channel. Required by the authentik unit, so a
+      # missing secret fails that unit's plan instead of dropping the transport.
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       # Public Search Console token for the cowlab.org TXT record (see
       # modules/cloudflare/records.tf). A repository *variable*, not a secret:
       # the value is served in DNS. Empty means no TXT record is created, so an
@@ -522,6 +527,10 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Enrollment notification webhook. A credential, not a public value: anyone
+      # holding it can post to the channel. Required by the authentik unit, so a
+      # missing secret fails that unit's plan instead of dropping the transport.
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       # Public Search Console token for the cowlab.org TXT record (see
       # modules/cloudflare/records.tf). A repository *variable*, not a secret:
       # the value is served in DNS. Empty means no TXT record is created, so an

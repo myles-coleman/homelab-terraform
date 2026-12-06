@@ -10,6 +10,11 @@ inputs = {
   authentik_url = local.common_inputs.authentik_url
   domain        = local.common_inputs.domain
 
+  # A credential (anyone with it can post to the channel), supplied by the
+  # DISCORD_WEBHOOK_URL secret. Required, so an unset secret fails the plan
+  # instead of silently dropping the enrollment notification.
+  discord_webhook_url = get_env("DISCORD_WEBHOOK_URL")
+
   groups = {
     homelab = {
       name = "homelab"

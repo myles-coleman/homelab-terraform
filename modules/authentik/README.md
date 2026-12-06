@@ -48,12 +48,26 @@ keys provisioned through Vaultwarden; it is a follow-up, not a substitute.
 
 ### Enrollment notifications
 
-`notifications.tf` creates a **local** notification transport, an Event Matcher
-policy for `authentik.core` / `authentik_core.user` / `model_created`, and a
-notification rule whose destination is the built-in `authentik Admins` group. A
-new account raises a notice in Authentik's notification bell for those admins;
-no SMTP or webhook is required. Moving it to email or a chat webhook is a
-transport change, not a rule change.
+`notifications.tf` creates a **local** transport (the Authentik notification
+bell) and a **Discord webhook** transport, an Event Matcher policy for
+`authentik.core` / `authentik_core.user` / `model_created`, and a notification
+rule bound to that policy.
+
+The rule's destination is `homelab-notify`, a one-member group holding `myles`,
+not `authentik Admins`. Delivery fans out **per user**: the rule creates one
+notification for every member of the destination group, and a webhook transport
+posts each one. Both admin accounts belong to the same person, so using
+`authentik Admins` would post twice for every enrollment. `akadmin` stays
+break-glass and quiet.
+
+The webhook URL comes from `DISCORD_WEBHOOK_URL` and is a credential — anyone
+holding it can post to that channel. It is required, so an unset secret fails the
+plan instead of silently dropping the notification. Terraform records it in
+state, as it already does for the tunnel secret and the Google client secret.
+
+The group is created here with `users = [data.authentik_user.notify.pk]`, so
+membership is declarative and follows a recreated user. If the daily account is
+renamed, change `local.notification_username`.
 
 ## Prerequisites, in order
 

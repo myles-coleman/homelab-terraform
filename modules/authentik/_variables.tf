@@ -99,3 +99,14 @@ variable "outpost_name" {
   type        = string
   default     = "traefik-forward-auth"
 }
+
+variable "discord_webhook_url" {
+  description = "Discord webhook URL for enrollment notifications. A credential: anyone holding it can post to that channel. Supplied from the DISCORD_WEBHOOK_URL secret, and recorded in Terraform state the same way the Cloudflare tunnel secret and the Google OAuth client secret already are."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = startswith(var.discord_webhook_url, "https://discord.com/api/webhooks/")
+    error_message = "discord_webhook_url must be a Discord webhook URL (https://discord.com/api/webhooks/...). An empty value means nobody is notified when a user enrolls, so it is rejected rather than silently disabled."
+  }
+}

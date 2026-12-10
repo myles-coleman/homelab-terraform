@@ -8,6 +8,12 @@
   "rebaseWhen": "conflicted",
   "packageRules": [
     {
+      "description": "modules/argocd-install is the cold-cluster seed and carries lifecycle.ignore_changes = all; the live chart pin is homelab-cluster's manifests/cluster/argocd/helmfile.yaml, so a bump here would change nothing.",
+      "matchManagers": ["helmv3", "terraform"],
+      "matchFileNames": ["modules/argocd-install/argocd.tf"],
+      "enabled": false
+    },
+    {
       "matchManagers": ["terraform"],
       "separateMajorMinor": true,
       "semanticCommitType": "chore"

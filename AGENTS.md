@@ -8,7 +8,8 @@ root that manages homelab infrastructure for `cowlab.org`.
 - `root.hcl` — shared Terragrunt root: OpenTofu binary and S3 remote state; `common-inputs.yaml` holds the shared values.
 - `modules/<unit>/` — one unit and one state key each (`cloudflare`, `argocd-install`, `argocd-configure`, `s3-backups`,
   `signoz-alerts`, `signoz-dashboards`, `tailscale`); `modules/terragrunt.hcl` is the include-only stub every unit reaches
-  `root.hcl` through.
+  `root.hcl` through. `argocd-install` is the cold-cluster ArgoCD seed: CI plans it but never applies it (see the
+  seed-unit glossary entry).
 - `bootstrap/` — plain OpenTofu, not Terragrunt: state bucket, OIDC provider, plan roles and the apply role; hand-applied.
 - `scripts/` — `signoz-dashboard-smoke.sh`. `.github/workflows/` — validate/plan/apply (`deploy.yaml`), gitleaks
   (`secrets.yaml`), the generated `actions.lock` and `verify-lockfile.yml`.
@@ -56,6 +57,13 @@ variables they need.
 - **generated file** — `_backend.tf` / `_provider.tf`, rewritten by Terragrunt on every run
   and gitignored: it is build output, not source.
 - **`--all`** — Terragrunt flag that fans a command out to every descendant unit.
+- **seed unit** — a unit CI plans but does not apply, because a human runs it once to create
+  something the normal pipeline assumes exists. Only `argocd-install` today: it installs
+  ArgoCD on a cold cluster, then the `argocd` Application in `homelab-cluster` owns the
+  release. `deploy.yaml` excludes it from apply with `--queue-exclude-dir`, and its
+  `helm_release` carries `lifecycle { ignore_changes = all }` so a stray apply cannot rewrite
+  the live install. Its chart pin is therefore not authoritative — the one that matters is
+  `manifests/cluster/argocd/helmfile.yaml` in the cluster repository.
 - **`environment: deploy`** — the GitHub environment on the apply job. It carries one
   protection rule, a branch policy limited to `main`, and **no required reviewers**: this
   repository's plan does not support that rule, and enabling it is an account upgrade, not a

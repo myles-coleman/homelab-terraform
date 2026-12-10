@@ -1,3 +1,12 @@
+# Cold-cluster seed, not a continuously owned unit.
+#
+# Once ArgoCD is running it installs itself: manifests/cluster/argocd/ in
+# myles-coleman/homelab-cluster is the source of truth and the generated
+# `argocd` Application applies it. This unit exists only to create the thing that
+# can then own everything, because a cluster with no ArgoCD cannot be reconciled
+# by ArgoCD. CI excludes it from `apply --all` (deploy.yaml) so Helm and ArgoCD
+# are never two writers of the same objects; apply it by hand, from this
+# directory, only to rebuild a cold cluster.
 resource "kubernetes_namespace" "argocd" {
   metadata {
     name = "argocd"
@@ -24,8 +33,9 @@ resource "helm_release" "argocd" {
   # every apply where ArgoCD held a secret Dex no longer accepted. The bundled
   # dex-server must not reference either key: it is not the identity provider
   # (configs.cm.oidc.config points at the external Dex), so a cold install has
-  # nothing to wait for before ESO runs. See configs.secret below for why the
-  # chart must not render the Secret at all.
+  # nothing to wait for before ESO runs. See configs.secret below: the seed
+  # renders the Secret object so the release can come up, and the steady-state
+  # values turn that off once ESO exists.
   values = [<<EOF
 # Chart 10.0.0 flipped this default to true, so the upgrade created six
 # NetworkPolicies in the argocd namespace. The cluster CNI is k3s' embedded
@@ -67,6 +77,14 @@ dex:
 # to hold the data block open. clientSecret stays owned by the ExternalSecret.
 configs:
   secret:
+    # True here, false in the steady-state values (homelab-cluster
+    # manifests/cluster/argocd/values.yaml). The seed installs onto a cluster
+    # with no External Secrets Operator yet, so the chart has to create the
+    # Secret object or argocd-server has nothing to write server.secretkey into
+    # before `atomic` decides the release is unhealthy. Once ESO is running, the
+    # `argocd` Application's values set this to false, so the chart stops
+    # rendering the Secret and ESO plus argocd-server own its data.
+    createSecret: true
     extra:
       oidc.sso.clientID: argocd
 
@@ -106,13 +124,22 @@ configs:
   # surfaces as "server.secretkey is missing" on every API call that loads
   # settings.
   #
-  # createSecret: false drops the Secret from the rendered manifest. Helm deletes
-  # resources that disappear from a release manifest on upgrade, so the Secret
-  # also has to carry `helm.sh/resource-policy: keep`; the ExternalSecret in
-  # manifests/cluster/argocd-secret sets it. With both, helm never replaces or
-  # deletes it, and ESO plus argocd-server own its data.
-  secret:
-    createSecret: false
+  # The seed renders argocd-secret (configs.secret.createSecret: true above) so
+  # a cold install can start without ESO: argocd-server fills server.secretkey
+  # and admin.password into the live Secret at startup. The steady-state values
+  # in homelab-cluster set createSecret: false instead, so the chart stops
+  # rendering it and ESO owns the OIDC client secret the external Dex validates.
+  # Neither value is rendered here that belongs to ESO.
 EOF
   ]
+
+  # Seed only: once ArgoCD is running the `argocd` Application in
+  # myles-coleman/homelab-cluster owns this release. Ignore every attribute so a
+  # later `terragrunt apply` - or a Renovate bump to the pin above - cannot
+  # rewrite the live install with `helm upgrade --force`. If the release is
+  # deleted out of band Terraform still plans a create, which is the recovery
+  # path for a rebuilt cluster.
+  lifecycle {
+    ignore_changes = all
+  }
 }

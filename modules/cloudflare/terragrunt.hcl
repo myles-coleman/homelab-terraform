@@ -7,6 +7,9 @@ locals {
   google_oauth_client_id     = get_env("GOOGLE_OAUTH_CLIENT_ID")
   google_oauth_client_secret = get_env("GOOGLE_OAUTH_CLIENT_SECRET")
   allowed_emails             = [for email in split(",", get_env("ALLOWED_EMAILS")) : trimspace(replace(email, "\"", ""))]
+  # Public value from Search Console; empty until the domain is verified, and an
+  # empty value creates no TXT record rather than an empty one.
+  google_site_verification = get_env("GOOGLE_SITE_VERIFICATION", "")
 }
 
 inputs = {
@@ -17,7 +20,12 @@ inputs = {
   homelab_ip                 = "10.0.0.150"
   google_oauth_client_id     = local.google_oauth_client_id
   google_oauth_client_secret = local.google_oauth_client_secret
-  allowed_emails             = local.allowed_emails
+  google_site_verification   = local.google_site_verification
+  # Public, and deliberately committed: Cloudflare emails this inbox a one-time
+  # verification link, and the forward rule cannot be created until it is
+  # clicked. A repository variable would add a step with no secret to protect.
+  email_routing_forward_to = "mylescoleman05@gmail.com"
+  allowed_emails           = local.allowed_emails
 }
 
 generate "provider" {

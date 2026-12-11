@@ -154,6 +154,8 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: "placeholder"
       GOOGLE_OAUTH_CLIENT_SECRET: "placeholder"
       ALLOWED_EMAILS: "nobody@example.invalid"
+      DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/0/placeholder"
+      GOOGLE_SITE_VERIFICATION: ""
       SIGNOZ_ENDPOINT: "https://signoz.invalid"
       SIGNOZ_ACCESS_TOKEN: "placeholder"
       TAILSCALE_OAUTH_CLIENT_ID: "placeholder"
@@ -161,9 +163,19 @@ jobs:
       # `terragrunt validate` initialises first; without this it would talk to
       # the S3 backend and need AWS credentials, which pull requests never get.
       TF_CLI_ARGS_init: "-backend=false"
+      # Providers are downloaded on every PR (the lock files are gitignored); the
+      # cache step below keeps them across runs on this runner.
+      TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.1
+
+      - name: Cache OpenTofu providers
+        uses: actions/cache@v4.3.0
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tofu-providers-${{ hashFiles('modules/**/*.tf', 'bootstrap/**/*.tf') }}
+          restore-keys: tofu-providers-
 
       - name: Install Terragrunt and OpenTofu
         uses: gruntwork-io/terragrunt-action@v3.1.0
@@ -216,6 +228,15 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Enrollment notification webhook. A credential, not a public value: anyone
+      # holding it can post to the channel. Required by the authentik unit, so a
+      # missing secret fails that unit's plan instead of dropping the transport.
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # Public Search Console token for the cowlab.org TXT record (see
+      # modules/cloudflare/records.tf). A repository *variable*, not a secret:
+      # the value is served in DNS. Empty means no TXT record is created, so an
+      # unset variable is a no-op rather than a plan failure.
+      GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       # The authentik unit's provider takes its token as a required argument, so
       # OpenTofu resolves it from this input variable. Units that declare no such
       # variable ignore it. The secret name stays AUTHENTIK_TOKEN.
@@ -271,7 +292,7 @@ jobs:
       # `modules/tailscale/tailnet.hujson`.
       - name: Tailscale
         if: env.NEEDS_TAILNET == 'true'
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_PLAN_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_PLAN_OAUTH_SECRET }}
@@ -476,6 +497,15 @@ jobs:
       GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
       GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
       ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+      # Enrollment notification webhook. A credential, not a public value: anyone
+      # holding it can post to the channel. Required by the authentik unit, so a
+      # missing secret fails that unit's plan instead of dropping the transport.
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # Public Search Console token for the cowlab.org TXT record (see
+      # modules/cloudflare/records.tf). A repository *variable*, not a secret:
+      # the value is served in DNS. Empty means no TXT record is created, so an
+      # unset variable is a no-op rather than a plan failure.
+      GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
       # The authentik unit's provider takes its token as a required argument, so
       # OpenTofu resolves it from this input variable. Units that declare no such
       # variable ignore it. The secret name stays AUTHENTIK_TOKEN.
@@ -510,7 +540,7 @@ jobs:
       # the kubeconfig dials the kube-vip IP 10.0.0.200:6443 and every other name
       # is public *.cowlab.org resolved over the route.
       - name: Tailscale
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
@@ -546,12 +576,20 @@ jobs:
           getent hosts "sts.${AWS_REGION}.amazonaws.com"
           [ -z "${SIGNOZ_ENDPOINT:-}" ] || getent hosts "${SIGNOZ_ENDPOINT#https://}"
 
+      # The apply deliberately skips the ArgoCD seed. modules/argocd-install
+      # installs ArgoCD once on a cold cluster and is then handed off: from the
+      # first sync ArgoCD owns the release as the `argocd` Application in
+      # myles-coleman/homelab-cluster (manifests/cluster/argocd). If CI kept
+      # applying it, `force_update` would run `helm upgrade --force` on every
+      # merge and undo whatever ArgoCD had reconciled. A human runs
+      #   cd modules/argocd-install && terragrunt apply
+      # only to rebuild a cluster. Plan still covers the unit; apply does not.
       - name: Terragrunt Apply
         uses: gruntwork-io/terragrunt-action@v3.0.2
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}
-          tg_command: "apply --all --non-interactive"
+          tg_command: "apply --all --non-interactive --queue-exclude-dir modules/argocd-install"
           tg_add_approve: true
 
   smoke:
@@ -573,7 +611,7 @@ jobs:
       # The wildcard *.cowlab.org record still resolves to the MetalLB IP, which
       # is routed over Tailscale.
       - name: Tailscale
-        uses: tailscale/github-action@v4.1.1
+        uses: tailscale/github-action@v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}

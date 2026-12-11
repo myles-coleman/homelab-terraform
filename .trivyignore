@@ -1,0 +1,7 @@
+# Trivy ignores, one reason per ID.
+#
+# AVD-AWS-0132: the Longhorn backup bucket uses SSE-S3 (AES256) rather than a
+# customer-managed KMS key. That is deliberate: no extra key to rotate or pay
+# for, and the data is still encrypted at rest. Revisit if a compliance
+# requirement starts asking for CMKs.
+AVD-AWS-0132

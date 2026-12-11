@@ -14,13 +14,66 @@ over its API.
 | `data.authentik_group` | group per `var.existing_groups` key, read but not managed |
 | `authentik_provider_proxy` | one proxy provider per application, `forward_single` by default |
 | `authentik_application` | the app itself; no `group` field, so it is not auto-published to anyone |
-| `authentik_policy_binding` | one per (application, group) pair — this is what grants access |
+| `authentik_policy_binding` | one per (application, group) pair, or one any-authenticated binding for an app that admits every enrolled user |
 | `authentik_outpost` | the proxy outpost the Traefik forwardAuth middleware calls |
 
-An application with an empty `groups` list gets **no** policy binding, so
-`policy_engine_mode = "any"` admits nobody. Adding an app to this file does not
-expose it: the app's Traefik `IngressRoute` must also carry the `authentik`
-middleware, and the Cloudflare tunnel must route its hostname.
+An application with an empty `groups` list and `any_authenticated` unset gets
+**no** policy binding, so `policy_engine_mode = "any"` admits nobody. Setting
+`any_authenticated = true` binds an expression policy that admits any active,
+authenticated user; only the public launcher uses it. Adding an app to this file
+does not expose it either way: the app's Traefik `HTTPRoute` must also carry the
+`authentik` middleware, and the Cloudflare tunnel must route its hostname.
+
+## Enrollment
+
+Enrollment is **open**: the Google source accepts any Google account, and the
+new user lands on `home.cowlab.org` because that application has
+`any_authenticated = true`. This is deliberate — the Authentik user list is the
+place a signup is seen before that person asks for access to anything. Everything
+that matters is still gated by `homelab`, assigned per user after the fact.
+
+Two invariants keep that funnel safe:
+
+- The enrollment blueprint in `homelab-cluster` must **not** set
+  `create_users_group`. Auto-adding every enrollee to `homelab` would turn open
+  signup into access to every gated application.
+- An enrolled account is created as `user_type: internal`, so it can use the
+  launcher and its own Authentik profile; it is not an administrator and is in no
+  group by default.
+
+Because signup is public, the login and flow endpoints are rate limited at the
+Cloudflare edge, and the enrollment flow carries a managed challenge. The
+Authentik-native CAPTCHA stage is stronger but needs a Turnstile widget and both
+keys provisioned through Vaultwarden; it is a follow-up, not a substitute.
+
+### Enrollment notifications
+
+`notifications.tf` creates a **local** transport (the Authentik notification
+bell) and a **Discord** transport, an expression policy matching
+`model_created` for `authentik_core.user`, and a notification rule bound to that
+policy.
+
+The Discord transport uses the generic `webhook` mode with a notification property
+mapping, not `webhook_slack`. Authentik's Slack body carries an `attachments`
+array, which Discord interprets as uploaded files and rejects with
+`400 {"attachments": ["0"]}`; the mapping returns the single `content` field
+Discord needs.
+
+The rule's destination is `homelab-notify`, a one-member group holding `myles`,
+not `authentik Admins`. Delivery fans out **per user**: the rule creates one
+notification for every member of the destination group, and a webhook transport
+posts each one. Both admin accounts belong to the same person, so using
+`authentik Admins` would post twice for every enrollment. `akadmin` stays
+break-glass and quiet.
+
+The webhook URL comes from `DISCORD_WEBHOOK_URL` and is a credential — anyone
+holding it can post to that channel. It is required, so an unset secret fails the
+plan instead of silently dropping the notification. Terraform records it in
+state, as it already does for the tunnel secret and the Google client secret.
+
+The group is created here with `users = [data.authentik_user.notify.pk]`, so
+membership is declarative and follows a recreated user. If the daily account is
+renamed, change `local.notification_username`.
 
 ## Prerequisites, in order
 
@@ -74,8 +127,9 @@ credential in this repository is arranged to avoid.
 
 ## Adding an application
 
-1. Add an entry to `applications` in `terragrunt.hcl` with `external_host` and the
-   `groups` allowed to reach it.
+1. Add an entry to `applications` in `terragrunt.hcl` with `external_host` and
+   either the `groups` allowed to reach it or `any_authenticated = true` for the
+   public launcher. The two are mutually exclusive.
 2. Declare any new group under `groups`; a reference to an undeclared group fails
    the `check` block in `policies.tf`. If the group already exists and holds
    secret attributes, list it under `existing_groups` instead.

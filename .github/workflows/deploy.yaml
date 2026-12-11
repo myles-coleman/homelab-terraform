@@ -73,19 +73,11 @@ jobs:
       # `replace()`, so it is computed here rather than in the matrix.
       - name: Build the matrix
         id: units
+        # The unit list and the plan_role derivation live in the script so a
+        # fixture pins them; an empty list still fails rather than fanning out
+        # to nothing.
         run: |
-          set -euo pipefail
-          matrix="$(
-            git ls-files 'modules/*/terragrunt.hcl' \
-              | sed -e 's|^modules/||' -e 's|/terragrunt.hcl$||' \
-              | jq -R -s -c '{include: (split("\n") | map(select(length > 0)) | sort
-                                      | map({module: ., plan_role: (gsub("/"; "-"))}))}'
-          )"
-          # An empty include list is a GitHub error, not an empty fan-out.
-          if [ "$(jq '.include | length' <<<"${matrix}")" -eq 0 ]; then
-            echo "::error::no units found under modules/; nothing would be validated or planned"
-            exit 1
-          fi
+          matrix="$(git ls-files 'modules/*/terragrunt.hcl' | scripts/units-matrix.sh)"
           echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
           jq -r '.include[].module' <<<"${matrix}"
 
@@ -119,6 +111,29 @@ jobs:
           tofu init -backend=false -input=false
           tofu validate -no-color
         working-directory: ./bootstrap
+
+  # The bash these workflows run is tested here, not by pushing a branch. The
+  # suites need no credentials and no cloud, so a pull request runs them next to
+  # the formatters.
+  scripts:
+    name: Test CI helper scripts
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.1
+
+      - name: Run the offline suites
+        run: |
+          ./scripts/workflow-scalar-check.sh
+          ./scripts/tests/test-workflow-scalar-check.sh
+          ./scripts/tests/test-units-matrix.sh
+          ./scripts/tests/test-plan-has-changes.sh
+          ./scripts/tests/test-find-pr.sh
+          ./scripts/tests/test-post-plan-comment.sh
+          ./scripts/tests/test-fix-dns.sh
 
   # Pull-request entry point. Nothing here can reach the account: no `id-token`,
   # no `secrets`, no `vars` beyond the tool versions. The placeholder values
@@ -272,17 +287,7 @@ jobs:
       # revert, then fail fast instead of burning minutes in provider retries.
       - name: Fix DNS resolution
         if: env.NEEDS_TAILNET == 'true'
-        run: |
-          sudo systemctl disable --now systemd-resolved 2>/dev/null || true
-          sudo rm -f /etc/resolv.conf
-          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' | sudo tee /etc/resolv.conf > /dev/null
-          for attempt in 1 2 3 4 5; do
-            getent hosts "sts.${AWS_REGION}.amazonaws.com" && break
-            echo "DNS not ready (attempt ${attempt}/5); retrying in 3s"
-            sleep 3
-          done
-          getent hosts "sts.${AWS_REGION}.amazonaws.com"
-          [ -z "${SIGNOZ_ENDPOINT:-}" ] || getent hosts "${SIGNOZ_ENDPOINT#https://}"
+        run: scripts/fix-dns.sh
 
       # Only the argocd-* modules use a kubeconfig-based provider. cloudflare,
       # s3-backups and signoz-dashboards do not, so they should not depend on
@@ -320,17 +325,13 @@ jobs:
         if: github.ref != 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          number="$(gh pr list --head "${GITHUB_REF_NAME}" --state open \
-            --json number --limit 1 --jq '.[0].number // empty')"
-          echo "number=${number}" >> "$GITHUB_OUTPUT"
+        run: echo "number=$(scripts/find-pr.sh)" >> "$GITHUB_OUTPUT"
 
       # Keeps the old behaviour: no comment when a plan has nothing to report.
       - name: Check the plan has changes
         id: changes
         run: |
-          if jq -e '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length > 0' \
-            "modules/${{ matrix.module }}/tfplan.json" > /dev/null; then
+          if scripts/plan-has-changes.sh "modules/${{ matrix.module }}/tfplan.json"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -357,24 +358,11 @@ jobs:
           PLAN_BODY: ${{ steps.plan-comment.outputs.comment-body }}
         run: |
           # A stable marker lets a later push rewrite this module's comment
-          # rather than posting another copy.
-          marker="<!-- terraform-plan: ${MODULE} -->"
-          body="$(printf '%s\n%s' "${marker}" "${PLAN_BODY}")"
-          existing="$(gh api --paginate \
-            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq ".[] | select(.body | startswith(\"${marker}\")) | .id" \
-            | tail -n 1)"
-          if [ -n "${existing}" ]; then
-            printf '%s' "${body}" \
-              | gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" \
-                  -F body=@- > /dev/null
-            echo "Updated plan comment ${existing} for ${MODULE}"
-          else
-            printf '%s' "${body}" \
-              | gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-                  -F body=@- > /dev/null
-            echo "Created plan comment for ${MODULE}"
-          fi
+          # rather than posting another copy; the upsert lives in the script so
+          # a fixture can prove it.
+          printf '%s' "$PLAN_BODY" | scripts/post-plan-comment.sh \
+            --marker "<!-- terraform-plan: ${MODULE} -->" \
+            --pr "$PR_NUMBER"
 
   # The trust anchor gets a plan too (#18). bootstrap/ declares the state bucket
   # and every role these jobs assume, and it is applied by hand - so a change to
@@ -433,16 +421,12 @@ jobs:
         if: github.ref != 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          number="$(gh pr list --head "${GITHUB_REF_NAME}" --state open \
-            --json number --limit 1 --jq '.[0].number // empty')"
-          echo "number=${number}" >> "$GITHUB_OUTPUT"
+        run: echo "number=$(scripts/find-pr.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Check the plan has changes
         id: changes
         run: |
-          if jq -e '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length > 0' \
-            "bootstrap/tfplan.json" > /dev/null; then
+          if scripts/plan-has-changes.sh "bootstrap/tfplan.json"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -470,23 +454,9 @@ jobs:
         run: |
           # Same stable marker as the unit comments, so a later push rewrites
           # this comment instead of stacking another copy.
-          marker="<!-- terraform-plan: ${MODULE} -->"
-          body="$(printf '%s\n%s' "${marker}" "${PLAN_BODY}")"
-          existing="$(gh api --paginate \
-            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq ".[] | select(.body | startswith(\"${marker}\")) | .id" \
-            | tail -n 1)"
-          if [ -n "${existing}" ]; then
-            printf '%s' "${body}" \
-              | gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" \
-                  -F body=@- > /dev/null
-            echo "Updated plan comment ${existing} for ${MODULE}"
-          else
-            printf '%s' "${body}" \
-              | gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-                  -F body=@- > /dev/null
-            echo "Created plan comment for ${MODULE}"
-          fi
+          printf '%s' "$PLAN_BODY" | scripts/post-plan-comment.sh \
+            --marker "<!-- terraform-plan: ${MODULE} -->" \
+            --pr "$PR_NUMBER"
 
   apply:
     name: Apply
@@ -555,17 +525,7 @@ jobs:
       # i/o timeout". Drop the stub resolver, install a plain file nothing can
       # revert, then fail fast instead of burning minutes in provider retries.
       - name: Fix DNS resolution
-        run: |
-          sudo systemctl disable --now systemd-resolved 2>/dev/null || true
-          sudo rm -f /etc/resolv.conf
-          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' | sudo tee /etc/resolv.conf > /dev/null
-          for attempt in 1 2 3 4 5; do
-            getent hosts "sts.${AWS_REGION}.amazonaws.com" && break
-            echo "DNS not ready (attempt ${attempt}/5); retrying in 3s"
-            sleep 3
-          done
-          getent hosts "sts.${AWS_REGION}.amazonaws.com"
-          [ -z "${SIGNOZ_ENDPOINT:-}" ] || getent hosts "${SIGNOZ_ENDPOINT#https://}"
+        run: scripts/fix-dns.sh
 
       - name: Setup kubeconfig
         run: |
@@ -621,17 +581,7 @@ jobs:
           args: "--accept-dns=false"
 
       - name: Fix DNS resolution
-        run: |
-          sudo systemctl disable --now systemd-resolved 2>/dev/null || true
-          sudo rm -f /etc/resolv.conf
-          printf 'nameserver 8.8.8.8\nnameserver 8.8.4.4\n' | sudo tee /etc/resolv.conf > /dev/null
-          for attempt in 1 2 3 4 5; do
-            getent hosts "sts.${AWS_REGION}.amazonaws.com" && break
-            echo "DNS not ready (attempt ${attempt}/5); retrying in 3s"
-            sleep 3
-          done
-          getent hosts "sts.${AWS_REGION}.amazonaws.com"
-          [ -z "${SIGNOZ_ENDPOINT:-}" ] || getent hosts "${SIGNOZ_ENDPOINT#https://}"
+        run: scripts/fix-dns.sh
 
       - name: Run dashboard smoke query
         run: ./scripts/signoz-dashboard-smoke.sh

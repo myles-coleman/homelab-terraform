@@ -17,7 +17,7 @@ modules/s3-backups/            # backup bucket + lifecycle policy
 modules/signoz-alerts/         # SigNoz alert rules for the sandbox + Strata (has its own README)
 modules/signoz-dashboards/     # declarative SigNoz dashboards (has its own README)
 modules/tailscale/             # tailnet policy file + CI OAuth clients (has its own README)
-scripts/                       # signoz-dashboard-smoke.sh
+scripts/                       # CI helpers and their offline suites
 .github/workflows/deploy.yaml  # format, validate on PR, plan on push, apply on main
 .github/workflows/secrets.yaml # gitleaks gate over the full history
 .github/workflows/actions.lock # generated: pins every action the workflows use
@@ -57,6 +57,11 @@ Unit-scoped commands run from that unit's directory; the `--all` forms run from 
 repository root. `modules/signoz-dashboards/README.md` and
 `scripts/signoz-dashboard-smoke.sh` document the fuller sequences and the environment
 variables they need.
+
+Workflow logic lives in `scripts/*.sh` (units matrix, plan-changed check, PR lookup,
+plan comment, DNS fix) with offline suites in `scripts/tests/test-*.sh`; the
+`scripts` job in `deploy.yaml` runs them on every pull request. `run:` blocks stay
+one line or use `run: |` — a plain scalar folds its continuations.
 
 ## Domain Glossary
 

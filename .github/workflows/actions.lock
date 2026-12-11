@@ -11,7 +11,7 @@ workflows:
         - 'gruntwork-io/terragrunt-action@v3.1.0'
         - 'liatrio/terraform-change-pr-commenter@v1.14.2'
         - 'opentofu/setup-opentofu@v2.0.2'
-        - 'tailscale/github-action@v4.1.1'
+        - 'tailscale/github-action@v4.4.0'
     '.github/workflows/renovate.yaml':
         - 'actions/checkout@v6.0.2'
         - 'actions/create-github-app-token@v3.4.0'
@@ -82,8 +82,8 @@ dependencies:
         commit: 'sha1-a1320f892987e89d278cc92dc5adc984fb93aca4'
         owner_id: 142061836
         repo_id: 696284666
-    'tailscale/github-action@v4.1.1':
-        ref: 'v4.1.1'
-        commit: 'sha1-53acf823325fe9ca47f4cdaa951f90b4b0de5bb9'
+    'tailscale/github-action@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-064b10558093f38325e838ddea35486bdc6b1d5c'
         owner_id: 48932923
         repo_id: 360548653

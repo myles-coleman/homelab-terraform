@@ -616,12 +616,20 @@ jobs:
           getent hosts "sts.${AWS_REGION}.amazonaws.com"
           [ -z "${SIGNOZ_ENDPOINT:-}" ] || getent hosts "${SIGNOZ_ENDPOINT#https://}"
 
+      # The apply deliberately skips the ArgoCD seed. modules/argocd-install
+      # installs ArgoCD once on a cold cluster and is then handed off: from the
+      # first sync ArgoCD owns the release as the `argocd` Application in
+      # myles-coleman/homelab-cluster (manifests/cluster/argocd). If CI kept
+      # applying it, `force_update` would run `helm upgrade --force` on every
+      # merge and undo whatever ArgoCD had reconciled. A human runs
+      #   cd modules/argocd-install && terragrunt apply
+      # only to rebuild a cluster. Plan still covers the unit; apply does not.
       - name: Terragrunt Apply
         uses: gruntwork-io/terragrunt-action@v3.0.2
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}
-          tg_command: "apply --all --non-interactive"
+          tg_command: "apply --all --non-interactive --queue-exclude-dir modules/argocd-install"
           tg_add_approve: true
 
   smoke:

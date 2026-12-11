@@ -90,8 +90,16 @@ resource "kubernetes_manifest" "bootstrap" {
 
       syncPolicy = {
         automated = {
-          prune    = true
-          selfHeal = false
+          prune = true
+          # Every child Application heals its own resources, but nothing healed
+          # the child Application itself: with selfHeal false, deleting one (or
+          # deleting its namespace, which takes the Application with it) left it
+          # gone until this tree was applied again. The root is cheap to
+          # re-derive and its only live-mutated field is the controller-added
+          # pre-delete finalizer, which ignoreDifferences above already covers,
+          # so heal it too. Deletion of the root itself is still Terraform's
+          # job: nothing inside ArgoCD can recreate the seed's own Application.
+          selfHeal = true
         }
         retry = {
           backoff = {

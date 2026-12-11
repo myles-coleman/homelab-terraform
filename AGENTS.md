@@ -11,8 +11,10 @@ root that manages homelab infrastructure for `cowlab.org`.
   `root.hcl` through. `argocd-install` is the cold-cluster ArgoCD seed: CI plans it but never applies it (see the
   seed-unit glossary entry).
 - `bootstrap/` — plain OpenTofu, not Terragrunt: state bucket, OIDC provider, plan roles and the apply role; hand-applied.
-- `scripts/` — `signoz-dashboard-smoke.sh`. `.github/workflows/` — validate/plan/apply (`deploy.yaml`), gitleaks
-  (`secrets.yaml`), the generated `actions.lock` and `verify-lockfile.yml`.
+- `scripts/` — `signoz-dashboard-smoke.sh` plus the CI helpers (`units-matrix.sh`, `plan-has-changes.sh`, `find-pr.sh`,
+  `post-plan-comment.sh`, `fix-dns.sh`, `workflow-scalar-check.sh`) and their offline suites in `scripts/tests/`.
+  `.github/workflows/` — validate/plan/apply (`deploy.yaml`), gitleaks (`secrets.yaml`), the generated `actions.lock`
+  and `verify-lockfile.yml`.
 - `docs/` — [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) (units, state and trust model) and
   [`DEVELOPMENT.md`](docs/DEVELOPMENT.md) (the local loop and exact commands).
 
@@ -49,6 +51,11 @@ Unit-scoped commands run from that unit's directory; the `--all` forms run from 
 repository root. `modules/signoz-dashboards/README.md` and
 `scripts/signoz-dashboard-smoke.sh` document the fuller sequences and the environment
 variables they need.
+
+Workflow logic lives in `scripts/*.sh` (units matrix, plan-changed check, PR lookup,
+plan comment, DNS fix) with offline suites in `scripts/tests/test-*.sh`; the
+`scripts` job in `deploy.yaml` runs them on every pull request. `run:` blocks stay
+one line or use `run: |` — a plain scalar folds its continuations.
 
 ## Domain Glossary
 

@@ -30,7 +30,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v6.1.0
         with:
           # Nothing here pushes, so the job token must not sit in .git/config.
           persist-credentials: false

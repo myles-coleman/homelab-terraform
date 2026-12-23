@@ -98,6 +98,16 @@ inputs = {
       external_host = "https://longhorn.${local.common_inputs.domain}"
       groups        = ["homelab"]
     }
+    # The QIDI Q2's Fluidd UI (off-cluster, behind the external-proxy in
+    # homelab-cluster). The printer can move axes, heat the nozzle/chamber and
+    # start prints, so it belongs behind the same `homelab` gate as Longhorn
+    # rather than being reachable by any LAN/tailnet client.
+    printer = {
+      name          = "QIDI Q2"
+      slug          = "printer"
+      external_host = "https://printer.${local.common_inputs.domain}"
+      groups        = ["homelab"]
+    }
     sandbox = {
       name          = "Sandbox"
       slug          = "sandbox"

@@ -18,7 +18,7 @@ Units reach `root.hcl` through `modules/terragrunt.hcl`, which is the only inclu
 | `cloudflare` | The zone and DNS records, the tunnel and its Access application, Google as a Zero Trust identity provider. |
 | `argocd-install` | ArgoCD's namespace, Helm release and OIDC client secret. |
 | `argocd-configure` | The ArgoCD `bootstrap` AppProject and Application that hand off to `homelab-cluster`. |
-| `s3-backups` | The Longhorn backup bucket plus the scoped IAM user and policy that writes to it. |
+| `s3-backups` | The backup bucket (`longhorn-backups/` and `vaultwarden/` prefixes), lifecycle retention for Vaultwarden objects, and separate scoped IAM users/policies for Longhorn and Vaultwarden backups. |
 | `signoz-alerts` | SigNoz detection rules for the sandbox and Strata. |
 | `signoz-dashboards` | One dashboard per unit: cluster, network, thermal, sandbox runtime, Strata, agent traces. |
 | `tailscale` | The tailnet policy file (grants, tags, hosts) and the OAuth clients CI uses. |

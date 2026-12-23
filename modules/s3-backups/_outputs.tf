@@ -38,3 +38,29 @@ output "backup_target_url" {
   description = "Longhorn backup target URL for S3"
   value       = "s3://${aws_s3_bucket.longhorn_backups.id}@${var.aws_region}/longhorn-backups/"
 }
+
+output "vaultwarden_backup_iam_user_name" {
+  description = "Name of the IAM user for Vaultwarden backups"
+  value       = aws_iam_user.vaultwarden_backup_user.name
+}
+
+output "vaultwarden_backup_iam_user_arn" {
+  description = "ARN of the IAM user for Vaultwarden backups"
+  value       = aws_iam_user.vaultwarden_backup_user.arn
+}
+
+output "vaultwarden_backup_access_key_id" {
+  description = "Access key ID for the Vaultwarden backup user"
+  value       = aws_iam_access_key.vaultwarden_backup_user_key.id
+}
+
+output "vaultwarden_backup_secret_access_key" {
+  description = "Secret access key for the Vaultwarden backup user"
+  value       = aws_iam_access_key.vaultwarden_backup_user_key.secret
+  sensitive   = true
+}
+
+output "vaultwarden_backup_target_url" {
+  description = "S3 prefix for Vaultwarden backups"
+  value       = "s3://${aws_s3_bucket.longhorn_backups.id}/vaultwarden/"
+}

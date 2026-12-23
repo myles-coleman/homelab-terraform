@@ -61,4 +61,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "longhorn_backups" {
       days_after_initiation = 7
     }
   }
+
+  # Vaultwarden uploads one age-encrypted object per backup under vaultwarden/.
+  # Never expire the Longhorn prefix (shared blocks, see above); retention for
+  # Vaultwarden is scoped to its own prefix.
+  rule {
+    id     = "vaultwarden_backup_lifecycle"
+    status = "Enabled"
+
+    filter {
+      prefix = "vaultwarden/"
+    }
+
+    expiration {
+      days = var.vaultwarden_backup_retention_days
+    }
+  }
 }

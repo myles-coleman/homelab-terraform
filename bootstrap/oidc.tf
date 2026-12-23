@@ -204,9 +204,11 @@ locals {
   # turns into AccessDenied on its next plan. Keep in sync with bucket_name in
   # modules/s3-backups/terragrunt.hcl and the `${cluster_name}-...` names in
   # modules/s3-backups/policy.tf.
-  backup_bucket     = "myles-homelab-backups"
-  backup_iam_user   = "homelab-k3s-cluster-longhorn-backup-user"
-  backup_iam_policy = "homelab-k3s-cluster-longhorn-backup-policy"
+  backup_bucket                 = "myles-homelab-backups"
+  backup_iam_user               = "homelab-k3s-cluster-longhorn-backup-user"
+  backup_iam_policy             = "homelab-k3s-cluster-longhorn-backup-policy"
+  vaultwarden_backup_iam_user   = "homelab-k3s-cluster-vaultwarden-backup-user"
+  vaultwarden_backup_iam_policy = "homelab-k3s-cluster-vaultwarden-backup-policy"
 
   # The metadata reads the aws_s3_bucket* resources perform on refresh, scoped to
   # one bucket each. The provider reads more than any single resource needs -
@@ -279,8 +281,9 @@ data "aws_iam_policy_document" "terraform_plan" {
 
   # -------------------------------------------------------------------------
   # modules/s3-backups is the only unit that talks to AWS, and its refresh needs
-  # the backup bucket's configuration and that one user and policy. Everything
-  # below is attached to its role alone rather than to all seven.
+  # the backup bucket's configuration plus the Longhorn and Vaultwarden backup
+  # users and policies. Everything below is attached to its role alone rather
+  # than to all the other units.
   # -------------------------------------------------------------------------
 
   dynamic "statement" {
@@ -305,7 +308,10 @@ data "aws_iam_policy_document" "terraform_plan" {
         "iam:ListAccessKeys",
         "iam:ListAttachedUserPolicies",
       ]
-      resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.backup_iam_user}"]
+      resources = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.backup_iam_user}",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.vaultwarden_backup_iam_user}",
+      ]
     }
   }
 
@@ -320,7 +326,10 @@ data "aws_iam_policy_document" "terraform_plan" {
         "iam:GetPolicyVersion",
         "iam:ListPolicyVersions",
       ]
-      resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.backup_iam_policy}"]
+      resources = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.backup_iam_policy}",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.vaultwarden_backup_iam_policy}",
+      ]
     }
   }
 }

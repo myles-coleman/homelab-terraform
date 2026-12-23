@@ -1,6 +1,12 @@
 variable "bucket_name" {
-  description = "Name of the S3 bucket for Longhorn backups"
+  description = "Name of the S3 bucket for Longhorn and Vaultwarden backups"
   type        = string
+}
+
+variable "vaultwarden_backup_retention_days" {
+  description = "Days to keep Vaultwarden backups under the vaultwarden/ prefix"
+  type        = number
+  default     = 90
 }
 
 variable "environment" {

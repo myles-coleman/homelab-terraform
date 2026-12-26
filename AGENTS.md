@@ -213,20 +213,18 @@ a generated file. Change the generating block and the next run produces the new 
 ## Secret Handling
 
 - Configuration reads secrets only through `get_env(...)`: `CLOUDFLARE_API_TOKEN`,
-  `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `ALLOWED_EMAILS`,
-  `SIGNOZ_ENDPOINT`, `SIGNOZ_ACCESS_TOKEN`, and `KUBECONFIG` (base64, `argocd-*` units only).
-  One exception: the `authentik` provider marks its token as a required argument and does
-  not read an environment variable itself, so that unit declares a sensitive input variable
-  and CI passes it as `TF_VAR_authentik_token`. The value still never reaches a file or state.
+  `SIGNOZ_ENDPOINT`, `SIGNOZ_ACCESS_TOKEN`, `DISCORD_WEBHOOK_URL`, and `KUBECONFIG` (base64,
+  `argocd-*` units only). One exception: the `authentik` provider marks its token as a required
+  argument and does not read an environment variable itself, so that unit declares a sensitive
+  input variable and CI passes it as `TF_VAR_authentik_token`. The value still never reaches
+  a file or state.
 - `GOOGLE_SITE_VERIFICATION` is the one `get_env` value that is **not** a secret: it is the
   public Search Console token published as an apex TXT record by the `cloudflare` unit. It
   comes from a repository variable, and an empty value creates no record.
 - In CI these come from GitHub Actions secrets and variables; locally, export them in the
   shell. Never write a value into a `.tf`, `.hcl`, or `.yaml` file.
-- `ALLOWED_EMAILS` is a repository **secret**, not a variable, and it is the only input to the
-  Cloudflare Access allow policy. `modules/cloudflare/_variables.tf` rejects an empty or
-  malformed list at plan time, so deleting the secret fails the plan instead of applying a
-  policy that admits nobody — do not relax that validation to make a plan pass.
+- Cloudflare Access is retired: authentication for every gated host is Authentik forward-auth
+  (configured by the `authentik` unit). The `cloudflare` unit owns DNS and the tunnel only.
 - `SIGNOZ_ACCESS_TOKEN` and `CLOUDFLARE_API_TOKEN` are read by their providers directly from
   the environment, so they stay out of `_provider.tf` and Terraform state. Keep it that way:
   the generated provider blocks are `provider "cloudflare" {}` and

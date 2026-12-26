@@ -48,8 +48,10 @@ inputs = {
   # authenticate - for a cosmetic gain. `name` and `external_host` are what users
   # actually see.
   #
-  # Seerr keeps its own login behind the gate: no stable release supports OIDC or
-  # forward-auth, so the gate is a perimeter control, not single sign-on.
+  # Seerr and Jellyfin keep their own login behind the gate: no stable Seerr
+  # release supports OIDC or forward-auth, and Jellyfin has no native OIDC
+  # (a community SSO plugin is a separate change), so the gate is a perimeter
+  # control, not single sign-on.
   applications = {
     jellyseerr = {
       name          = "Seerr"
@@ -67,6 +69,15 @@ inputs = {
       name          = "Copyparty"
       slug          = "copyparty"
       external_host = "https://copyparty.${local.common_inputs.domain}"
+      groups        = ["homelab"]
+    }
+    # Jellyfin runs off-cluster on the homelab host and is fronted by the
+    # external-proxy; this provider is the perimeter gate for its browser and
+    # API traffic. Jellyfin still asks for its own login behind it.
+    jellyfin = {
+      name          = "Jellyfin"
+      slug          = "jellyfin"
+      external_host = "https://jellyfin.${local.common_inputs.domain}"
       groups        = ["homelab"]
     }
     # The second Homepage instance — the landing page at the end of the

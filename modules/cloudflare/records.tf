@@ -173,6 +173,10 @@ resource "cloudflare_dns_record" "tunnel_copyparty" {
   ttl     = 1
 }
 
+# Jellyfin runs off-cluster on the homelab host but is published through the
+# cluster's external-proxy and Authentik forward-auth gate, so the tunnel's
+# wildcard rule carries it to Traefik like any other remote host. No Cloudflare
+# Access application sits in front of it.
 resource "cloudflare_dns_record" "tunnel_jellyfin" {
   zone_id = cloudflare_zone.cowlab.id
   name    = "jellyfin.${var.domain}"
@@ -185,10 +189,8 @@ resource "cloudflare_dns_record" "tunnel_jellyfin" {
 # The gated household launcher (homelab-cluster spec 12).
 #
 # The record is the whole per-host change: tunnel.tf carries one wildcard ingress
-# rule, so no rule is added here. Deliberately no Cloudflare Access application —
-# the host is protected by the cluster's Authentik forward-auth gate, and two
-# gates on one host produce two sessions with different expiries. Access stays on
-# `jellyfin` alone.
+# rule, so no rule is added here. The host is protected by the cluster's
+# Authentik forward-auth gate.
 resource "cloudflare_dns_record" "tunnel_home" {
   zone_id = cloudflare_zone.cowlab.id
   name    = "home.${var.domain}"

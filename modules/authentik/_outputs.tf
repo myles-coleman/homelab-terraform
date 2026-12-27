@@ -26,6 +26,15 @@ output "applications" {
   }
 }
 
+output "games_panel_authentik_credentials" {
+  description = "Forward-auth JWT verification values for the games-panel ExternalSecret. The provider client_secret is not exported by the authentik_provider_proxy resource; read it from the Authentik provider UI and store both values in Vaultwarden. Never commit the values."
+  value = {
+    client_id = authentik_provider_proxy.apps["games"].client_id
+    issuer    = "${var.authentik_url}/application/o/games/"
+  }
+  sensitive = true
+}
+
 output "oauth2_applications" {
   description = "Map of OAuth2 application key to its slug, client id, and policy-provider binding."
   value = {

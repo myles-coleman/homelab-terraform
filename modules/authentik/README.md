@@ -145,6 +145,15 @@ provider.
 - The redirect URI must match the plugin's callback exactly, for example
   `https://jellyfin.cowlab.org/sso/OIDC/Callback/authentik`.
 
+## Game panel (spec 14)
+
+The `games` application is gated by the dedicated `games-admins` group and its
+`games_panel_authentik_credentials` sensitivity output carries the proxy
+provider's `client_id`, `client_secret` and issuer for the operator to store in
+Vaultwarden (the panel's ExternalSecret reads it from there). Read it with `tofu output -json games_panel_authentik_credentials` only in an
+authenticated session and copy the provider client secret shown in the
+Authentik provider UI; never commit either value. Assign `games-admins` members in Authentik UI.
+
 ## Adding an application
 
 1. Add an entry to `applications` in `terragrunt.hcl` with `external_host` and

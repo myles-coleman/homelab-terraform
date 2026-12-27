@@ -25,6 +25,11 @@ inputs = {
     jellyfin-admins = {
       name = "jellyfin-admins"
     }
+    # Dedicated least-privilege group for the game panel; membership is assigned
+    # in the Authentik UI so it stays separate from the household `homelab` group.
+    games-admins = {
+      name = "games-admins"
+    }
   }
 
   # Exists in the Authentik UI, not here, because its `attributes` carry the
@@ -123,6 +128,16 @@ inputs = {
       slug          = "printer"
       external_host = "https://printer.${local.common_inputs.domain}"
       groups        = ["homelab"]
+    }
+    # Admin-only game panel (spec 14). It exposes controls to start/stop games
+    # and the shared EC2 proxy, so authorization is the dedicated games-admins
+    # group rather than the broader homelab group. No Cloudflare tunnel record is
+    # added; the host stays on the LAN/tailnet wildcard.
+    games = {
+      name          = "Game Panel"
+      slug          = "games"
+      external_host = "https://games.${local.common_inputs.domain}"
+      groups        = ["games-admins"]
     }
     sandbox = {
       name          = "Sandbox"

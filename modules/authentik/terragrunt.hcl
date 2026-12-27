@@ -19,6 +19,12 @@ inputs = {
     homelab = {
       name = "homelab"
     }
+    # Jellyfin administrators. Empty by default; assign members in the
+    # Authentik UI. The Jellyfin plugin maps this group to its admin role,
+    # while `homelab` maps to a non-admin playback role.
+    jellyfin-admins = {
+      name = "jellyfin-admins"
+    }
   }
 
   # Exists in the Authentik UI, not here, because its `attributes` carry the
@@ -48,10 +54,9 @@ inputs = {
   # authenticate - for a cosmetic gain. `name` and `external_host` are what users
   # actually see.
   #
-  # Seerr and Jellyfin keep their own login behind the gate: no stable Seerr
-  # release supports OIDC or forward-auth, and Jellyfin has no native OIDC
-  # (a community SSO plugin is a separate change), so the gate is a perimeter
-  # control, not single sign-on.
+  # Seerr keeps its own login behind the gate: no stable Seerr release supports
+  # OIDC or forward-auth, so the gate is a perimeter control, not single
+  # sign-on. Jellyfin has its own OIDC provider below for the aussierk plugin.
   applications = {
     jellyseerr = {
       name          = "Seerr"
@@ -73,7 +78,7 @@ inputs = {
     }
     # Jellyfin runs off-cluster on the homelab host and is fronted by the
     # external-proxy; this provider is the perimeter gate for its browser and
-    # API traffic. Jellyfin still asks for its own login behind it.
+    # API traffic. Its own login uses the separate OAuth2 provider below.
     jellyfin = {
       name          = "Jellyfin"
       slug          = "jellyfin"
@@ -132,6 +137,22 @@ inputs = {
       basic_auth = {
         enabled = true
       }
+    }
+  }
+
+  # OAuth2/OpenID Connect applications for backends with their own SSO support.
+  # Jellyfin uses the aussierk SSO plugin (public client + PKCE); its callback
+  # is `https://jellyfin.cowlab.org/sso/OIDC/Callback/authentik`. The app is
+  # bound to `homelab`, same as the forward-auth gate, and hidden from the
+  # Authentik launcher because users start at Jellyfin's login page.
+  oauth2_applications = {
+    jellyfin = {
+      name          = "Jellyfin SSO"
+      slug          = "jellyfin-sso"
+      client_id     = "jellyfin-sso"
+      redirect_uris = ["https://jellyfin.${local.common_inputs.domain}/sso/OIDC/Callback/authentik"]
+      groups        = ["homelab"]
+      meta_hide     = true
     }
   }
 }

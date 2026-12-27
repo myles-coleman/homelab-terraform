@@ -22,6 +22,17 @@ data "authentik_flow" "authorization" {
   }
 }
 
+data "authentik_flow" "authentication" {
+  slug = "default-authentication-flow"
+
+  lifecycle {
+    postcondition {
+      condition     = self.id != null && self.id != ""
+      error_message = "No Authentik flow matched slug \"default-authentication-flow\". Either Authentik is not deployed and reachable at the configured authentik_url, or its default blueprint has not been applied."
+    }
+  }
+}
+
 data "authentik_flow" "invalidation" {
   slug = "default-provider-invalidation-flow"
 

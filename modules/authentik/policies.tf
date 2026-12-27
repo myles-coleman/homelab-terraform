@@ -11,6 +11,15 @@ locals {
       }
     }
   ]...)
+  oauth2_app_group_bindings = merge([
+    for app_key, app in var.oauth2_applications : {
+      for group_key in app.groups :
+      "oauth2:${app_key}/${group_key}" => {
+        app   = app_key
+        group = group_key
+      }
+    }
+  ]...)
 }
 
 # One id map over both group sources, so a binding does not care whether the
@@ -31,6 +40,14 @@ resource "authentik_policy_binding" "app_group" {
   order  = 0
 }
 
+resource "authentik_policy_binding" "oauth2_app_group" {
+  for_each = local.oauth2_app_group_bindings
+
+  target = authentik_application.oauth2_apps[each.value.app].uuid
+  group  = local.group_ids[each.value.group]
+  order  = 0
+}
+
 check "every_group_is_declared" {
   assert {
     condition = alltrue([
@@ -38,6 +55,16 @@ check "every_group_is_declared" {
       contains(concat(keys(var.groups), keys(var.existing_groups)), binding.group)
     ])
     error_message = "An application references a group that is neither declared in var.groups nor listed in var.existing_groups. Add it to one of them first; the policy binding would otherwise fail with an invalid index."
+  }
+}
+
+check "every_oauth2_group_is_declared" {
+  assert {
+    condition = alltrue([
+      for binding in values(local.oauth2_app_group_bindings) :
+      contains(concat(keys(var.groups), keys(var.existing_groups)), binding.group)
+    ])
+    error_message = "An OAuth2 application references a group that is neither declared in var.groups nor listed in var.existing_groups. Add it to one of them first; the policy binding would otherwise fail with an invalid index."
   }
 }
 

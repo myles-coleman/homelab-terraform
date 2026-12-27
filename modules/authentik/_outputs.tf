@@ -27,11 +27,10 @@ output "applications" {
 }
 
 output "games_panel_authentik_credentials" {
-  description = "Sensitive forward-auth JWT verification values for the games-panel ExternalSecret. Read with `tofu output -json` by the operator and store in Vaultwarden; never commit the values."
+  description = "Forward-auth JWT verification values for the games-panel ExternalSecret. The provider client_secret is not exported by the authentik_provider_proxy resource; read it from the Authentik provider UI and store both values in Vaultwarden. Never commit the values."
   value = {
-    client_id     = authentik_provider_proxy.apps["games"].client_id
-    client_secret = authentik_provider_proxy.apps["games"].client_secret
-    issuer        = "${var.authentik_url}/application/o/games/"
+    client_id = authentik_provider_proxy.apps["games"].client_id
+    issuer    = "${var.authentik_url}/application/o/games/"
   }
   sensitive = true
 }

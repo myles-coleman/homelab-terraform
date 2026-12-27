@@ -17,6 +17,8 @@ block a dashboard apply (or the reverse).
 | `sandbox_telemetry_not_ready` | The collector pod is not Ready | `k8s.container.ready` in `sandbox-telemetry` |
 | `sandbox_conntrack_pressure` | Guest conntrack entries > 80% of 131072 | `node_nf_conntrack_entries` from node-exporter |
 | `squid_denied_egress` | Sandbox tried to egress through the deny-all proxy | Squid container log `TCP_DENIED` |
+| `game_panel_authentik_credential_error` | Game panel Authentik JWT verification failing closed | `games-panel` log JSON with `event=credential_error` and `component=authentik` |
+| `game_panel_signoz_credential_error` | Game panel SigNoz viewer key missing/expired/rejected | `games-panel` log JSON with `event=credential_error` and `component=signoz` |
 
 The rules reference the `homelab-alerts-email` channel. That channel is managed
 by the `signoz-dashboards/homelab-overview` unit (it owns the notification-channel

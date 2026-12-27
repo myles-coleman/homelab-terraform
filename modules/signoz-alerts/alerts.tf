@@ -397,3 +397,130 @@ resource "signoz_rule" "squid_denied_egress" {
     signal   = "sandbox-egress"
   }
 }
+
+# ── 5. Game panel credential failures ─────────────────────────────────────────
+# The panel logs structured JSON with event=credential_error and the failing
+# component when its Authentik JWT verifier or SigNoz viewer key is missing,
+# expired or rejected. Missing credentials fail closed and every admin request
+# is denied, so this is an availability/security alert, not just a warning.
+resource "signoz_rule" "game_panel_authentik_credential_error" {
+  alert          = "Game panel Authentik credential error"
+  alert_type     = "LOGS_BASED_ALERT"
+  rule_type      = "threshold_rule"
+  schema_version = "v2alpha1"
+  description    = "The game panel cannot verify Authentik forward-auth JWTs, so the admin UI is failing closed. Check the Vaultwarden item and ExternalSecret, then verify the provider client secret still matches."
+
+  annotations = {
+    summary     = "Game panel Authentik JWT verification is failing closed"
+    description = "Look for event=credential_error component=authentik in games-panel logs. Rotate/sync the Vaultwarden item and verify GET /readyz returns 200 after the refresh."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "builder"
+      unit       = "count"
+      queries = [
+        {
+          builder_query = {
+            type = "builder_query"
+            spec = {
+              logs = {
+                name          = "A"
+                signal        = "logs"
+                filter        = { expression = "k8s.namespace.name = 'games-panel' AND body LIKE '%credential_error%' AND body LIKE '%\"component\":\"authentik\"%'" }
+                aggregations  = [{ expression = "count()" }]
+                step_interval = "60"
+              }
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "critical"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 0
+            recovery_target = 0
+            channels        = ["homelab-alerts-email"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "critical"
+    signal   = "game-panel-auth"
+  }
+}
+
+resource "signoz_rule" "game_panel_signoz_credential_error" {
+  alert          = "Game panel SigNoz viewer key error"
+  alert_type     = "LOGS_BASED_ALERT"
+  rule_type      = "threshold_rule"
+  schema_version = "v2alpha1"
+  description    = "The game panel SigNoz viewer key is missing, expired or rejected. Logs/history and metric charts will fail until the dedicated viewer key is rotated in Vaultwarden and synced."
+
+  annotations = {
+    summary     = "Game panel SigNoz API key is failing"
+    description = "Look for event=credential_error component=signoz in games-panel logs. Create a replacement viewer key, update the Vaultwarden item, wait for ESO refresh, and revoke the old key."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "builder"
+      unit       = "count"
+      queries = [
+        {
+          builder_query = {
+            type = "builder_query"
+            spec = {
+              logs = {
+                name          = "A"
+                signal        = "logs"
+                filter        = { expression = "k8s.namespace.name = 'games-panel' AND body LIKE '%credential_error%' AND body LIKE '%\"component\":\"signoz\"%'" }
+                aggregations  = [{ expression = "count()" }]
+                step_interval = "60"
+              }
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 0
+            recovery_target = 0
+            channels        = ["homelab-alerts-email"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "game-panel-signoz"
+  }
+}

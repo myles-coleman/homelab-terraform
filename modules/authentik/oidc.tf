@@ -33,6 +33,12 @@ resource "authentik_provider_oauth2" "oauth2_apps" {
   # the backend.
   client_type = "public"
 
+  # Authentik 2026.5.6 creates the provider with an empty grant_types list
+  # unless it is set explicitly, and then rejects authorize with
+  # "Invalid grant_type for provider". The Jellyfin plugin uses the
+  # authorization-code flow with PKCE and does not request refresh tokens.
+  grant_types = ["authorization_code"]
+
   authentication_flow = data.authentik_flow.authentication.id
   authorization_flow  = data.authentik_flow.authorization.id
   invalidation_flow   = data.authentik_flow.invalidation.id

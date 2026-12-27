@@ -45,6 +45,9 @@ resource "authentik_provider_oauth2" "oauth2_apps" {
     }
   ]
 
+  logout_method = "backchannel"
+  logout_uri    = each.value.logout_uri == "" ? null : each.value.logout_uri
+
   # The Jellyfin plugin reads the groups claim from the ID token first.
   include_claims_in_id_token = true
   sub_mode                   = "hashed_user_id"

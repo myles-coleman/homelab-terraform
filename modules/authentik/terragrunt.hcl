@@ -151,6 +151,7 @@ inputs = {
       slug          = "jellyfin-sso"
       client_id     = "jellyfin-sso"
       redirect_uris = ["https://jellyfin.${local.common_inputs.domain}/sso/OIDC/Callback/authentik"]
+      logout_uri    = "https://jellyfin.${local.common_inputs.domain}/sso/OIDC/BackchannelLogout/authentik"
       groups        = ["homelab"]
       meta_hide     = true
     }

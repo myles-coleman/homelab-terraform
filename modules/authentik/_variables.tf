@@ -102,6 +102,7 @@ variable "oauth2_applications" {
     slug          = string
     client_id     = string
     redirect_uris = list(string)
+    logout_uri    = optional(string, "")
     groups        = optional(list(string), [])
     meta_hide     = optional(bool, false)
   }))
@@ -113,6 +114,14 @@ variable "oauth2_applications" {
       length(app.redirect_uris) > 0 && alltrue([for uri in app.redirect_uris : startswith(uri, "https://")])
     ])
     error_message = "Each OAuth2 application must declare at least one redirect URI, and every redirect URI must start with https://."
+  }
+
+  validation {
+    condition = alltrue([
+      for app in var.oauth2_applications :
+      app.logout_uri == "" || startswith(app.logout_uri, "https://")
+    ])
+    error_message = "An OAuth2 application logout_uri, when set, must start with https://."
   }
 }
 

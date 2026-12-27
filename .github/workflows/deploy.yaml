@@ -151,9 +151,6 @@ jobs:
       matrix: ${{ fromJSON(needs.units.outputs.matrix) }}
     env:
       CLOUDFLARE_API_TOKEN: "placeholder0000000000000000000000000000000"
-      GOOGLE_OAUTH_CLIENT_ID: "placeholder"
-      GOOGLE_OAUTH_CLIENT_SECRET: "placeholder"
-      ALLOWED_EMAILS: "nobody@example.invalid"
       DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/0/placeholder"
       GOOGLE_SITE_VERIFICATION: ""
       SIGNOZ_ENDPOINT: "https://signoz.invalid"
@@ -225,9 +222,6 @@ jobs:
       matrix: ${{ fromJSON(needs.units.outputs.matrix) }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-      ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
       # Enrollment notification webhook. A credential, not a public value: anyone
       # holding it can post to the channel. Required by the authentik unit, so a
       # missing secret fails that unit's plan instead of dropping the transport.
@@ -494,9 +488,6 @@ jobs:
     environment: deploy
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-      ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
       # Enrollment notification webhook. A credential, not a public value: anyone
       # holding it can post to the channel. Required by the authentik unit, so a
       # missing secret fails that unit's plan instead of dropping the transport.

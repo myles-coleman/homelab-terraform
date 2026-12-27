@@ -39,10 +39,10 @@ sequence for a dashboard change.
 ## Credentials
 
 Units read secrets only from the environment through `get_env(...)`. Export
-`CLOUDFLARE_API_TOKEN`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `ALLOWED_EMAILS`,
-`SIGNOZ_ENDPOINT`, `SIGNOZ_ACCESS_TOKEN` and, for the `argocd-*` units, `KUBECONFIG` locally.
-The `authentik` provider takes its token as a sensitive input variable
-(`TF_VAR_authentik_token`). Never write a value into a `.tf`, `.hcl` or `.yaml` file.
+`CLOUDFLARE_API_TOKEN`, `SIGNOZ_ENDPOINT`, `SIGNOZ_ACCESS_TOKEN`, `DISCORD_WEBHOOK_URL` and,
+for the `argocd-*` units, `KUBECONFIG` locally. The `authentik` provider takes its token as a
+sensitive input variable (`TF_VAR_authentik_token`). Never write a value into a `.tf`, `.hcl`
+or `.yaml` file.
 
 ## Adding a unit
 

@@ -23,23 +23,9 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
     # loop.
     ingress = [
       {
-        # Jellyfin is outside the cluster and gated by its Cloudflare Access
-        # application, so the tunnel goes straight to the host rather than
-        # through Traefik. That keeps video on one hop and avoids the fact that
-        # Traefik's Gateway provider cannot reference an address outside the
-        # cluster (no Endpoints/EndpointSlice from Git — both are excluded in
-        # argocd-cm — and ExternalName is refused).
-        #
-        # Cloudflare's service terms restrict serving video over a proxied
-        # hostname on the Free plan and point at Stream instead; this is
-        # discretionary enforcement, not a byte counter, but it is the one rule
-        # this route touches. Delete this block and its DNS record to keep
-        # Jellyfin internal only.
-        hostname = "jellyfin.cowlab.org"
-        service  = "http://10.0.0.150:8096"
-      },
-      {
-        # One rule for every in-cluster hostname.
+        # One rule for every hostname, including off-cluster backends: they are
+        # listed in the cluster's external-proxy and gated by Authentik
+        # forward-auth like any in-cluster app.
         #
         # Previously each remotely reachable host had its own ingress rule and
         # its own origin_server_name, so publishing a service meant editing this
@@ -53,9 +39,6 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
         # `match_sn_ito_host` is spelled that way in the provider schema
         # (cloudflare/cloudflare 5.18.0, zero_trust_tunnel_cloudflared_config);
         # it maps to Cloudflare's matchSNItoHost. Do not "fix" it.
-        #
-        # Order matters: this wildcard must come after the rule that leaves the
-        # cluster, and before the required catch-all.
         hostname = "*.cowlab.org"
         service  = "https://traefik.traefik.svc.cluster.local:443"
         origin_request = {

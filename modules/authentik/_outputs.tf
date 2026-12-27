@@ -25,3 +25,17 @@ output "applications" {
     }
   }
 }
+
+output "oauth2_applications" {
+  description = "Map of OAuth2 application key to its slug, client id, and policy-provider binding."
+  value = {
+    for key, app in authentik_application.oauth2_apps : key => {
+      id                = app.id
+      uuid              = app.uuid
+      slug              = app.slug
+      client_id         = authentik_provider_oauth2.oauth2_apps[key].client_id
+      provider_id       = authentik_provider_oauth2.oauth2_apps[key].id
+      authorized_groups = var.oauth2_applications[key].groups
+    }
+  }
+}

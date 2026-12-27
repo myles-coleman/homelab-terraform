@@ -94,6 +94,37 @@ variable "applications" {
   }
 }
 
+variable "oauth2_applications" {
+  description = "Applications to publish as OAuth2/OpenID Connect providers. Each is bound to the groups listed in groups[]; an empty groups list admits nobody."
+
+  type = map(object({
+    name          = string
+    slug          = string
+    client_id     = string
+    redirect_uris = list(string)
+    logout_uri    = optional(string, "")
+    groups        = optional(list(string), [])
+    meta_hide     = optional(bool, false)
+  }))
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for app in var.oauth2_applications :
+      length(app.redirect_uris) > 0 && alltrue([for uri in app.redirect_uris : startswith(uri, "https://")])
+    ])
+    error_message = "Each OAuth2 application must declare at least one redirect URI, and every redirect URI must start with https://."
+  }
+
+  validation {
+    condition = alltrue([
+      for app in var.oauth2_applications :
+      app.logout_uri == "" || startswith(app.logout_uri, "https://")
+    ])
+    error_message = "An OAuth2 application logout_uri, when set, must start with https://."
+  }
+}
+
 variable "outpost_name" {
   description = "Name of the proxy outpost the Traefik forwardAuth middleware authenticates against."
   type        = string

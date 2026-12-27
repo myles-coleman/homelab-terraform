@@ -12,7 +12,8 @@ over its API.
 |---|---|
 | `authentik_group` | group per `var.groups` key |
 | `data.authentik_group` | group per `var.existing_groups` key, read but not managed |
-| `authentik_provider_proxy` | one proxy provider per application, `forward_single` by default |
+| `authentik_provider_proxy` | one proxy provider per forward-auth application, `forward_single` by default |
+| `authentik_provider_oauth2` | one public-client PKCE OAuth2/OIDC provider per `var.oauth2_applications` entry |
 | `authentik_application` | the app itself; no `group` field, so it is not auto-published to anyone |
 | `authentik_policy_binding` | one per (application, group) pair, or one any-authenticated binding for an app that admits every enrolled user |
 | `authentik_outpost` | the proxy outpost the Traefik forwardAuth middleware calls |
@@ -124,6 +125,25 @@ secret, so such a group is **not** declared under `groups` — it is listed unde
 `existing_groups` and created in the UI instead. That is deliberate: managing it here
 would put the password in this unit's state, which is the one thing every other
 credential in this repository is arranged to avoid.
+
+## OAuth2 / OpenID Connect applications
+
+Backends with their own OIDC login (currently Jellyfin via the aussierk SSO
+plugin) get a second Authentik application in `var.oauth2_applications`. It is
+separate from the proxy application that gates the hostname: Authentik an
+application has one protocol provider, and the forward-auth gate uses a proxy
+provider.
+
+- The provider is a **public client** with PKCE, so no client secret is stored
+  in Jellyfin's plugin config. Its `client_id` is fixed in `terragrunt.hcl`.
+- `include_claims_in_id_token = true` and the default `openid`, `profile`, and
+  `email` scopes are attached, so the plugin can read `groups` for RBAC.
+- `meta_hide = true` keeps the OIDC app out of the Authentik launcher; users
+  start at Jellyfin's login page.
+- Bind it to the same `groups` as the forward-auth gate (`homelab`) so the two
+  layers agree on who may use the service.
+- The redirect URI must match the plugin's callback exactly, for example
+  `https://jellyfin.cowlab.org/sso/OIDC/Callback/authentik`.
 
 ## Adding an application
 

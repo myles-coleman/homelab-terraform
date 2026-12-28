@@ -89,6 +89,17 @@ data "aws_iam_policy_document" "github_actions_assume_plan" {
       ]
     }
 
+    # Agent branches are validation-only. Excluding them here as well as in the
+    # workflow's `if:` means a workflow regression cannot assume a plan role from
+    # `refs/heads/agent/*`.
+    condition {
+      test     = "StringNotLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = [
+        "repo:myles-coleman@44505855/homelab-terraform@1329076037:ref:refs/heads/agent/*",
+      ]
+    }
+
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:aud"

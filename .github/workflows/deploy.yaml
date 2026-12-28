@@ -128,6 +128,7 @@ jobs:
       - name: Run the offline suites
         run: |
           ./scripts/workflow-scalar-check.sh
+          ./scripts/tests/test-ci-trust-gates.sh
           ./scripts/tests/test-workflow-scalar-check.sh
           ./scripts/tests/test-units-matrix.sh
           ./scripts/tests/test-plan-has-changes.sh
@@ -207,8 +208,9 @@ jobs:
     name: Plan (${{ matrix.module }})
     # Belt and braces: the plan role's trust policy only matches push refs, so
     # this guard cannot be the thing that keeps credentials away from a pull
-    # request — bootstrap/oidc.tf does that.
-    if: github.event_name != 'pull_request'
+    # request — bootstrap/oidc.tf does that. Agent branches are validation-only:
+    # they never run a credentialed plan.
+    if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/agent/')
     needs: units
     permissions:
       contents: read
@@ -392,7 +394,7 @@ jobs:
   # bootstrap/ stays a deliberate hand-run step.
   plan-bootstrap:
     name: Plan (bootstrap)
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/agent/')
     needs: bootstrap
     permissions:
       contents: read

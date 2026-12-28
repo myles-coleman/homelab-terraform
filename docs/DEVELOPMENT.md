@@ -65,3 +65,11 @@ gitignored. A non-empty `git diff` after a plan means a generated file was force
 CI runs the formatters, the backend-less validate (pull requests), plans every unit (branch
 pushes), applies on `main`, and then runs the smoke query. Nothing here phones a cloud API
 except a plan or apply you start yourself.
+
+## Agent branches
+
+Pushes to `refs/heads/agent/*` are validation-only: `plan` and `plan-bootstrap` skip them
+because the agent PR loop opens draft PRs from those branches, and the plan-role OIDC trust
+policy independently excludes the `ref:refs/heads/agent/*` subject. Only the secret-free
+discovery, bootstrap format/validate, and backend-less validate paths run for an agent
+branch. The bootstrap trust change is applied by hand from a reviewed plan.

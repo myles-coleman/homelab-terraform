@@ -147,6 +147,10 @@ provider.
 
 ## Game panel (spec 14)
 
+The `mexico` application (spec 15) is gated by the dedicated `mexico-trip` group;
+membership is managed manually in the Authentik UI, and recreating the Terraform group loses
+UI-added members.
+
 The `games` application is gated by the dedicated `games-admins` group and its
 `games_panel_authentik_credentials` sensitivity output carries the proxy
 provider's `client_id`, `client_secret` and issuer for the operator to store in

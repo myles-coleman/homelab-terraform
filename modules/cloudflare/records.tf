@@ -199,3 +199,15 @@ resource "cloudflare_dns_record" "tunnel_home" {
   proxied = true
   ttl     = 1
 }
+
+# The Mexico trip itinerary (homelab-cluster spec 15). Proxied tunnel CNAME so
+# the Authentik-gated app is reachable remotely; the tunnel's wildcard ingress
+# rule needs no per-host change.
+resource "cloudflare_dns_record" "tunnel_mexico" {
+  zone_id = cloudflare_zone.cowlab.id
+  name    = "mexico.${var.domain}"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}

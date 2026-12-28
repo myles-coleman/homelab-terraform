@@ -30,6 +30,12 @@ inputs = {
     games-admins = {
       name = "games-admins"
     }
+    # Fixed companions group for the Mexico trip itinerary (spec 15). Membership
+    # is assigned in the Authentik UI; recreating this Terraform group loses
+    # UI-added members.
+    mexico-trip = {
+      name = "mexico-trip"
+    }
   }
 
   # Exists in the Authentik UI, not here, because its `attributes` carry the
@@ -138,6 +144,14 @@ inputs = {
       slug          = "games"
       external_host = "https://games.${local.common_inputs.domain}"
       groups        = ["games-admins"]
+    }
+    # Mexico trip collaborative itinerary (spec 15). Bound only to the fixed
+    # mexico-trip group; no any_authenticated or open enrollment.
+    mexico = {
+      name          = "Mexico Trip"
+      slug          = "mexico"
+      external_host = "https://mexico.${local.common_inputs.domain}"
+      groups        = ["mexico-trip"]
     }
     sandbox = {
       name          = "Sandbox"

@@ -334,15 +334,16 @@ resource "signoz_rule" "sandbox_conntrack_pressure" {
 }
 
 # ── 4. Squid denied egress ────────────────────────────────────────────────────
-# The proxy denies everything (the sandbox has no internet at all), so any
-# TCP_DENIED line is an attempt, not routine noise. The container log is already
-# ingested by the k8s-infra filelog receiver; this rule counts it.
+# The proxy allows only opencode.ai (spec 35) and denies every other destination;
+# any TCP_DENIED line is therefore an attempt against the allowlist, not routine
+# noise. The container log is already ingested by the k8s-infra filelog
+# receiver; this rule counts it.
 resource "signoz_rule" "squid_denied_egress" {
   alert          = "Sandbox attempted denied egress through Squid"
   alert_type     = "LOGS_BASED_ALERT"
   rule_type      = "threshold_rule"
   schema_version = "v2alpha1"
-  description    = "A request reached the deny-all Squid proxy. On a sandbox with no internet this is either a prompt-injection egress attempt or a misconfigured tool."
+  description    = "A request reached a destination outside the Squid allowlist (only opencode.ai is allowed). This is either a prompt-injection egress attempt or a misconfigured tool."
 
   annotations = {
     summary     = "Squid denied a sandbox egress request"

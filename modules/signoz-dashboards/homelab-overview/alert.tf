@@ -10,16 +10,18 @@
 # unit would need its own entry in bootstrap/oidc.tf and a manual first apply,
 # which is more moving parts than one rule warrants.
 #
-# Channels: the rules API requires at least one. This unit owns the channel as a
-# Terraform resource again now that SigNoz v0.149.0 serves
-# `/api/v2/notification_channels` (0.139.0 answered with the UI's HTML, which is
-# why the channel lived outside Terraform for a while). The resource is imported,
-# not created: the channel already exists and rules reference it by display name.
+# Channels: the rules API requires at least one. This unit owns the notification
+# channels. `homelab-alerts-discord` points at the cluster-internal alert-relay
+# Service (manifests/cluster/alert-relay in homelab-cluster), which translates
+# SigNoz's Alertmanager JSON webhook into a Discord message for #homelab-alerts.
+# The rules in signoz-alerts reference this channel by display name, so
+# `display_name` is the stable contract between the two units.
 #
-# The v1 -> v2 migration at 0.149.0 rewrote the channel's immutable `name` to a
-# DNS-1123 label with a generated suffix, keeping the display name and the ID. The
-# `name` below is the one that migration produced; `display_name` is what rules
-# use, and is the value that must stay stable.
+# The email channel predates the relay. It is imported, not created: it already
+# exists and the v1 -> v2 migration at 0.149.0 rewrote its immutable `name` to a
+# DNS-1123 label with a generated suffix while keeping the display name and ID.
+# SigNoz emailing is disabled (`SIGNOZ_EMAILING_ENABLED=false`), so it is kept
+# only for state continuity, not as a delivery path.
 import {
   to = signoz_notification_channel.email
   id = "01a1a9d0-7030-7826-897c-1cd31ab6085f"
@@ -34,6 +36,26 @@ resource "signoz_notification_channel" "email" {
       kind = "email"
       spec = {
         to            = "mylescoleman05@gmail.com"
+        send_resolved = true
+      }
+    }
+  }
+}
+
+# Discord delivery path for every SigNoz rule. SigNoz has no native Discord
+# channel and its generic webhook sends Alertmanager JSON, so the in-cluster
+# alert-relay Service formats it and posts to the #homelab-alerts webhook. The
+# relay URL is cluster-internal and carries no credential; the Discord webhook
+# URL lives in Vaultwarden and reaches alert-relay via ESO in homelab-cluster.
+resource "signoz_notification_channel" "discord_webhook" {
+  name         = "homelab-alerts-discord"
+  display_name = "homelab-alerts-discord"
+
+  config = {
+    webhook = {
+      kind = "webhook"
+      spec = {
+        url           = "http://alert-relay.alert-relay.svc.cluster.local:8080/webhook"
         send_resolved = true
       }
     }
@@ -117,7 +139,7 @@ resource "signoz_rule" "clickhouse_volume_capacity" {
         kind = "basic"
         spec = [
           {
-            channels   = [signoz_notification_channel.email.display_name]
+            channels   = [signoz_notification_channel.discord_webhook.display_name]
             match_type = "all_the_times"
             name       = "critical"
             op         = "below"

@@ -20,12 +20,14 @@ block a dashboard apply (or the reverse).
 | `game_panel_authentik_credential_error` | Game panel Authentik JWT verification failing closed | `games-panel` log JSON with `event=credential_error` and `component=authentik` |
 | `game_panel_signoz_credential_error` | Game panel SigNoz viewer key missing/expired/rejected | `games-panel` log JSON with `event=credential_error` and `component=signoz` |
 
-The rules reference the `homelab-alerts-email` channel. That channel is managed
-by the `signoz-dashboards/homelab-overview` unit (it owns the notification-channel
-lifecycle, including the imported `homelab-alerts-email` display name). The rules
-API requires at least one channel, so do not remove the channel while these rules
-exist. SigNoz v0.149.0 serves the v2 channel API; the previous 0.139.0 workaround
-is gone.
+The rules reference the `homelab-alerts-discord` channel. That channel is managed
+by the `signoz-dashboards/homelab-overview` unit, which owns the notification-channel
+lifecycle. It points at the cluster-internal `alert-relay` Service in
+`homelab-cluster`; the relay translates SigNoz's Alertmanager webhook payload into
+a Discord message for `#homelab-alerts`. The rules API requires at least one
+channel, so do not remove the channel while these rules exist, and keep the
+display name aligned with the resource in `homelab-overview`. SigNoz v0.149.0
+serves the v2 channel API; the previous 0.139.0 workaround is gone.
 
 ## Why some issue #74 signals are not here
 

@@ -211,3 +211,16 @@ resource "cloudflare_dns_record" "tunnel_mexico" {
   proxied = true
   ttl     = 1
 }
+
+# ArgoCD GitHub push webhooks. A dedicated hostname so only POST /api/webhook is
+# published (homelab-cluster HTTPRoute argocd-webhook) and the main ArgoCD UI
+# stays LAN-only; ArgoCD verifies GitHub's HMAC signature with the shared secret
+# in argocd-secret, so this host intentionally has no Authentik gate.
+resource "cloudflare_dns_record" "tunnel_argocd_webhook" {
+  zone_id = cloudflare_zone.cowlab.id
+  name    = "argocd-webhook.${var.domain}"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}

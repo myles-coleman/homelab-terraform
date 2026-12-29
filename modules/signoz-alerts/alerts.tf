@@ -1265,3 +1265,74 @@ resource "signoz_rule" "core_pod_container_failure_state" {
     signal   = "pod-health"
   }
 }
+
+# ── 17. Production and remote-homepage apps below desired replicas ────────────
+# k8s_cluster emits k8s.deployment.available and k8s.deployment.desired per
+# Deployment. The ratio covers both a full outage (zero available) and a
+# degraded multi-replica app (for example, one of two replicas gone after a node
+# loss). `all_the_times` over the 5m rolling window keeps a short rolling-update
+# dip below nominal from paging with a false positive; a deployment that stays
+# below desired for five minutes is a real capacity or scheduling failure.
+#
+# The workload list is the production-tier labelled set plus the remote-homepage
+# apps that are still blocked on stateful migrations (seerr/open-webui/
+# copyparty) and the Authentik server/worker. Keep it in sync with
+# homelab-cluster/docs/reference/production-tier.md and the verify-production-tier
+# script when a workload is promoted. Jellyfin is off-cluster and alertable only
+# through Gatus's direct /health probe, not Kubernetes deployment metrics.
+# authentik-error-page is deliberate operational fallback, not an app tier.
+resource "signoz_rule" "production_app_availability" {
+  alert          = "Production app is below desired replicas"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A production-tier or remote-homepage Deployment has stayed below its desired available replicas for the full 5-minute window. This covers both zero available replicas (an outage) and a consistently degraded multi-replica app."
+
+  annotations = {
+    summary     = "Production app is unavailable or degraded"
+    description = "{{$k8s.namespace.name}}/{{$k8s.deployment.name}} is at {{$value}}% of desired available replicas for 5 minutes. Inspect kubectl -n {{$k8s.namespace.name}} get deploy {{$k8s.deployment.name}} -o wide, rs, pods, and events."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "percent"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "100 * (min by (\"k8s.namespace.name\", \"k8s.deployment.name\") ({__name__=\"k8s.deployment.available\", \"k8s.namespace.name\"=~\"home-remote|external-proxy|mexico|authentik|jellyseerr|open-webui|copyparty\", \"k8s.deployment.name\"=~\"home-remote|external-proxy|mexico|authentik-server|authentik-worker|authentik-outpost|seerr|open-webui|copyparty\"}) / max by (\"k8s.namespace.name\", \"k8s.deployment.name\") ({__name__=\"k8s.deployment.desired\", \"k8s.namespace.name\"=~\"home-remote|external-proxy|mexico|authentik|jellyseerr|open-webui|copyparty\", \"k8s.deployment.name\"=~\"home-remote|external-proxy|mexico|authentik-server|authentik-worker|authentik-outpost|seerr|open-webui|copyparty\"}))"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "critical"
+            match_type      = "all_the_times"
+            op              = "below"
+            target          = 100
+            recovery_target = 100
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "critical"
+    signal   = "production-availability"
+  }
+}

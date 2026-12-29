@@ -32,6 +32,7 @@ block a dashboard apply (or the reverse).
 | `cert_manager_certificate_not_ready` | Any cert-manager Certificate reports Ready=False | `certmanager_certificate_ready_status{condition="False"} > 0` for the full 5m window |
 | `traefik_wildcard_certificate_expiring` | Internal `cowlab-wildcard` certificate expires in < 7 days | `time() - certmanager_certificate_expiration_timestamp_seconds{namespace="traefik",name="cowlab-wildcard"}` |
 | `core_pod_container_failure_state` | Foundation namespace pod container is in CrashLoopBackOff, CreateContainerConfigError, ImagePullBackOff, ErrImagePull, ContainerCannotRun, or OOMKilled | `k8s.container.status.reason` (value 1 for the current failure reason) |
+| `production_app_availability` | A production-tier or remote-homepage Deployment stays below desired available replicas for 5 minutes (zero available or degraded) | `k8s.deployment.available / k8s.deployment.desired` for home-remote, external-proxy, mexico, authentik server/worker/outpost, seerr, open-webui, and copyparty Deployments |
 
 Node/capacity, Longhorn, certificate and pod-health rules use
 `homelab-alerts-discord`. Longhorn metrics require the `longhorn-manager` pod
@@ -56,6 +57,18 @@ rollout or node-reboot restart that returns to Running does not set a failure
 reason and does not alert.
 The node thresholds are chosen against current healthy levels (nodes sit near
 60% memory available and below 60 C; node2's past incident hit 79 MiB free).
+
+`production_app_availability` uses `k8s.deployment.available` and
+`k8s.deployment.desired` with `all_the_times` over the 5m rolling window, so a
+short rolling-update dip below the requested replica count does not page, but a
+deployment that stays degraded or at zero available does. The workload list is
+the production-tier labelled set (`home-remote`, `external-proxy`, `mexico`,
+`authentik-outpost`) plus the remote-homepage apps still blocked on stateful
+migrations (`seerr`, `open-webui`, `copyparty`) and Authentik's `server`/`worker`;
+promote or remove entries together with
+`homelab-cluster/docs/reference/production-tier.md` and
+`scripts/verify/verify-production-tier.py`. Jellyfin is off-cluster and is
+checked by Gatus's direct `/health` endpoint in `homelab-cluster` instead.
 
 The rules reference the `homelab-alerts-discord` channel. That channel is managed
 by the `signoz-dashboards/homelab-overview` unit, which owns the notification-channel

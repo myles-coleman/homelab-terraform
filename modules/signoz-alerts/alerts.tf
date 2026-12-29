@@ -953,3 +953,313 @@ resource "signoz_rule" "longhorn_backup_overdue" {
     signal   = "backup"
   }
 }
+
+# ── 12. Agent mTLS leaf certificates expiring ─────────────────────────────────
+# cert-manager exposes certmanager_certificate_expiration_timestamp_seconds from
+# the annotated controller pod (homelab-cluster: manifests/cluster/cert-manager
+# and signoz-k8s-infra's cert-manager namespace allowlist). Leaves are 30-day
+# certs renewed 7 days before expiry. Requiring the condition for the full 5m
+# window avoids firing on the brief boundary while cert-manager renews.
+resource "signoz_rule" "agent_mtls_leaf_certificate_expiring" {
+  alert          = "Agent mTLS leaf certificate expires in under 7 days"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A validator or publisher leaf certificate has less than seven days remaining. cert-manager should have renewed it at renewBefore=168h; an imminent expiry is a handshake failure risk for the agent broker."
+
+  annotations = {
+    summary     = "Agent mTLS leaf certificate is expiring"
+    description = "Certificate {{$namespace}}/{{$name}} expires in about {{$value}} seconds (under 7 days / 604800s). Check cert-manager Certificate status and the CA ClusterIssuer, then reissue leaves if needed."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "s"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=~\"agent-validator|agent-publisher\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "critical"
+            match_type      = "all_the_times"
+            op              = "below"
+            target          = 604800
+            recovery_target = 604800
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "critical"
+    signal   = "agent-mtls-certs"
+  }
+}
+
+# ── 13. Agent mTLS CA certificate expiring ────────────────────────────────────
+# The CA is one year with renewBefore=720h (30 days) and rotationPolicy Never;
+# cert-manager renews the certificate with the same key, while the key itself is
+# rotated manually per the agent-mtls-rotation runbook. Alert a month early.
+resource "signoz_rule" "agent_mtls_ca_certificate_expiring" {
+  alert          = "Agent mTLS CA certificate expires in under 30 days"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "The agent-mtls-ca certificate in cert-manager has less than 30 days remaining. cert-manager should renew it at 720h before expiry; if it has not, renewal is failing or the CA needs manual attention."
+
+  annotations = {
+    summary     = "Agent mTLS CA certificate is expiring"
+    description = "Certificate {{$namespace}}/{{$name}} expires in about {{$value}} seconds (under 30 days / 2592000s). Check cert-manager logs and follow agent-mtls-rotation.md before leaves lose trust."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "s"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"cert-manager\", \"name\"=\"agent-mtls-ca\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "all_the_times"
+            op              = "below"
+            target          = 2592000
+            recovery_target = 2592000
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "agent-mtls-certs"
+  }
+}
+
+# ── 14. cert-manager Certificate not Ready ────────────────────────────────────
+# certmanager_certificate_ready_status has condition=True/False/Unknown series
+# with 0/1 values. A sustained False means renewal or issuance is failing (for
+# example ACME DNS-01 or the agent-mtls CA issuer). Covers the internal wildcard
+# certificate as well as every agent/publisher certificate.
+resource "signoz_rule" "cert_manager_certificate_not_ready" {
+  alert          = "cert-manager Certificate is not Ready"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A cert-manager Certificate reports Ready=False for the full evaluation window. Renewal or issuance is failing; check the Certificate events, ClusterIssuer, and DNS-01/acme or CA secret."
+
+  annotations = {
+    summary     = "cert-manager Certificate is not Ready"
+    description = "Certificate {{$namespace}}/{{$name}} has Ready=False. Check kubectl -n {{$namespace}} describe certificate {{$name}} and cert-manager logs."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "count"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_ready_status\", \"condition\"=\"False\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "all_the_times"
+            op              = "above"
+            target          = 0
+            recovery_target = 0
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "cert-manager"
+  }
+}
+
+# ── 15. Internal wildcard certificate expires soon ────────────────────────────
+# The Traefik wildcard certificate is managed by cert-manager. Gatus probes the
+# public endpoints and fails under 48h; this gives a 7-day warning if a renewal
+# has stalled before the external probes begin failing.
+resource "signoz_rule" "traefik_wildcard_certificate_expiring" {
+  alert          = "Internal wildcard certificate expires in under 7 days"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "The Traefik cowlab-wildcard certificate has less than seven days remaining. cert-manager renewal is failing; Gatus external checks would start failing at 48h."
+
+  annotations = {
+    summary     = "Wildcard TLS certificate is expiring"
+    description = "Certificate {{$namespace}}/{{$name}} expires in about {{$value}} seconds (under 7 days / 604800s). Check the letsencrypt-production Certificate, DNS-01 solver, and Cloudflare token."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "s"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"traefik\", \"name\"=\"cowlab-wildcard\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "all_the_times"
+            op              = "below"
+            target          = 604800
+            recovery_target = 604800
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "cert-manager"
+  }
+}
+
+# ── 16. Foundation pods in a crash-loop or failure state ──────────────────────
+# k8s.container.status.reason emits one series per known container reason with
+# 1 for the current reason and 0 otherwise, so a healthy cluster sits at 0 and
+# there is no nodata false positive. This catches CrashLoopBackOff, image/config
+# failures, OOMKilled and ContainerCannotRun in the foundation namespaces that
+# ArgoCD Degraded alerts may not surface cleanly (DaemonSet/control-plane pods,
+# restarts that do not change Application health). Absolute
+# k8s.container.restarts is not used: it is cumulative (longhorn engine-image
+# pods are historically >900) and resets on pod replacement, so it cannot
+# distinguish an old restart from a new crash-loop. A single restart during a
+# rollout or node reboot does not enter CrashLoopBackOff and does not alert.
+resource "signoz_rule" "core_pod_container_failure_state" {
+  alert          = "Foundation pod container is crash-looping or failing"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A container in a foundation namespace reports CrashLoopBackOff, CreateContainerConfigError, ImagePullBackOff, ErrImagePull, ContainerCannotRun, or OOMKilled. ArgoCD Application health does not reliably cover DaemonSet and control-plane pods or restarts that leave the Application Healthy."
+
+  annotations = {
+    summary     = "Foundation pod container is failing"
+    description = "{{$k8s.namespace.name}}/{{$k8s.pod.name}} container {{$k8s.container.name}} reports reason {{$k8s.container.status.reason}}. Inspect kubectl -n {{$k8s.namespace.name}} describe pod {{$k8s.pod.name}} and its previous logs."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "count"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "max by (\"k8s.namespace.name\", \"k8s.pod.name\", \"k8s.container.name\", \"k8s.container.status.reason\") ({__name__=\"k8s.container.status.reason\", \"k8s.container.status.reason\"=~\"CrashLoopBackOff|CreateContainerConfigError|ErrImagePull|ImagePullBackOff|ContainerCannotRun|OOMKilled\", \"k8s.namespace.name\"=~\"kube-system|traefik|cert-manager|external-secrets|longhorn-system|authentik|signoz|argocd|alert-relay|gatus|dex|metallb-system\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "critical"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 0
+            recovery_target = 0
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "critical"
+    signal   = "pod-health"
+  }
+}

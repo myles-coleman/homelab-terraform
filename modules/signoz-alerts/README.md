@@ -27,10 +27,33 @@ block a dashboard apply (or the reverse).
 | `node_thermal_high` | Pi 5 CPU zone > 80 C | `node_thermal_zone_temp` from node_exporter |
 | `longhorn_volume_unhealthy` | Longhorn volume robustness degraded or faulted | `longhorn_volume_robustness{state=~"degraded|faulted"}` scraped from `longhorn-manager` pods |
 | `longhorn_backup_overdue` | Last successful Longhorn backup > 48h old or never (excludes the deliberately unbacked-up ClickHouse telemetry PVC) | `time() - longhorn_volume_last_backup_at` scraped from `longhorn-manager` pods |
+| `agent_mtls_leaf_certificate_expiring` | Agent validator/publisher leaf expires in < 7 days | `time() - certmanager_certificate_expiration_timestamp_seconds{namespace=~"agent-validator|agent-publisher"}` |
+| `agent_mtls_ca_certificate_expiring` | `agent-mtls-ca` expires in < 30 days | `time() - certmanager_certificate_expiration_timestamp_seconds{namespace="cert-manager",name="agent-mtls-ca"}` |
+| `cert_manager_certificate_not_ready` | Any cert-manager Certificate reports Ready=False | `certmanager_certificate_ready_status{condition="False"} > 0` for the full 5m window |
+| `traefik_wildcard_certificate_expiring` | Internal `cowlab-wildcard` certificate expires in < 7 days | `time() - certmanager_certificate_expiration_timestamp_seconds{namespace="traefik",name="cowlab-wildcard"}` |
+| `core_pod_container_failure_state` | Foundation namespace pod container is in CrashLoopBackOff, CreateContainerConfigError, ImagePullBackOff, ErrImagePull, ContainerCannotRun, or OOMKilled | `k8s.container.status.reason` (value 1 for the current failure reason) |
 
-Node/capacity and Longhorn rules use `homelab-alerts-discord`. Longhorn metrics
-require the `longhorn-manager` pod scrape annotations and the `longhorn-system`
-namespace allowlist in `homelab-cluster/manifests/cluster/signoz-k8s-infra/`.
+Node/capacity, Longhorn, certificate and pod-health rules use
+`homelab-alerts-discord`. Longhorn metrics require the `longhorn-manager` pod
+scrape annotations and the `longhorn-system` namespace allowlist in
+`homelab-cluster/manifests/cluster/signoz-k8s-infra/`. The certificate rules
+also require `homelab-cluster#345`, which adds `signoz.io/scrape` annotations
+to the `cert-manager` controller pod and adds `cert-manager` to that namespace
+allowlist: **merge the cluster scraping PR first**, then this unit, so
+`certmanager_certificate_*` series exist when the rules are created.
+
+Certificate expiry uses `all_the_times` over the 5m window: leaves renew at
+`renewBefore=168h` and the CA at `720h`, so the remaining lifetime briefly dips
+below 7d/30d while cert-manager renews; only a renewal that stays behind the
+threshold pages. The internal wildcard rule is an early 7-day warning ahead of
+Gatus's 48h external certificate checks. `core_pod_container_failure_state`
+intentionally uses `k8s.container.status.reason` rather than absolute
+`k8s.container.restarts` (cumulative; longhorn engine-image pods sit above 900
+from historical restarts and the gauge resets on pod replacement) or
+`k8s.container.ready` (0 for completed Job/CronJob pods and old ReplicaSet pods,
+so a ready-based rule needs a phase join or noisy exceptions). A singleton
+rollout or node-reboot restart that returns to Running does not set a failure
+reason and does not alert.
 The node thresholds are chosen against current healthy levels (nodes sit near
 60% memory available and below 60 C; node2's past incident hit 79 MiB free).
 

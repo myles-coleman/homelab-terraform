@@ -957,9 +957,11 @@ resource "signoz_rule" "longhorn_backup_overdue" {
 # ── 12. Agent mTLS leaf certificates expiring ─────────────────────────────────
 # cert-manager exposes certmanager_certificate_expiration_timestamp_seconds from
 # the annotated controller pod (homelab-cluster: manifests/cluster/cert-manager
-# and signoz-k8s-infra's cert-manager namespace allowlist). Leaves are 30-day
-# certs renewed 7 days before expiry. Requiring the condition for the full 5m
-# window avoids firing on the brief boundary while cert-manager renews.
+# and signoz-k8s-infra's cert-manager namespace allowlist). The series is a
+# future Unix timestamp, so remaining seconds are `expiration - time()` (not
+# `time() - expiration`). Leaves are 30-day certs renewed 7 days before expiry.
+# Requiring the condition for the full 5m window avoids firing on the brief
+# boundary while cert-manager renews.
 resource "signoz_rule" "agent_mtls_leaf_certificate_expiring" {
   alert          = "Agent mTLS leaf certificate expires in under 7 days"
   alert_type     = "METRIC_BASED_ALERT"
@@ -983,7 +985,7 @@ resource "signoz_rule" "agent_mtls_leaf_certificate_expiring" {
             type = "promql"
             spec = {
               name  = "A"
-              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=~\"agent-validator|agent-publisher\"})"
+              query = "max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=~\"agent-validator|agent-publisher\"}) - time()"
             }
           }
         },
@@ -1043,7 +1045,7 @@ resource "signoz_rule" "agent_mtls_ca_certificate_expiring" {
             type = "promql"
             spec = {
               name  = "A"
-              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"cert-manager\", \"name\"=\"agent-mtls-ca\"})"
+              query = "max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"cert-manager\", \"name\"=\"agent-mtls-ca\"}) - time()"
             }
           }
         },
@@ -1164,7 +1166,7 @@ resource "signoz_rule" "traefik_wildcard_certificate_expiring" {
             type = "promql"
             spec = {
               name  = "A"
-              query = "time() - max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"traefik\", \"name\"=\"cowlab-wildcard\"})"
+              query = "max by (\"namespace\", \"name\") ({__name__=\"certmanager_certificate_expiration_timestamp_seconds\", \"namespace\"=\"traefik\", \"name\"=\"cowlab-wildcard\"}) - time()"
             }
           }
         },

@@ -26,7 +26,7 @@ block a dashboard apply (or the reverse).
 | `pvc_usage_high` | Any PersistentVolumeClaim > 90% used | `k8s.volume.available` / `k8s.volume.capacity` with `k8s.volume.type=persistentVolumeClaim` |
 | `node_thermal_high` | Pi 5 CPU zone > 80 C | `node_thermal_zone_temp` from node_exporter |
 | `longhorn_volume_unhealthy` | Longhorn volume robustness degraded or faulted | `longhorn_volume_robustness{state=~"degraded|faulted"}` scraped from `longhorn-manager` pods |
-| `longhorn_backup_overdue` | Last successful Longhorn backup > 48h old or never | `time() - longhorn_volume_last_backup_at` scraped from `longhorn-manager` pods |
+| `longhorn_backup_overdue` | Last successful Longhorn backup > 48h old or never (excludes the deliberately unbacked-up ClickHouse telemetry PVC) | `time() - longhorn_volume_last_backup_at` scraped from `longhorn-manager` pods |
 
 Node/capacity and Longhorn rules use `homelab-alerts-discord`. Longhorn metrics
 require the `longhorn-manager` pod scrape annotations and the `longhorn-system`

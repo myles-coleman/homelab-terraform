@@ -6,8 +6,8 @@ root that manages homelab infrastructure for `cowlab.org`.
 ## Layout
 
 - `root.hcl` — shared Terragrunt root: OpenTofu binary and S3 remote state; `common-inputs.yaml` holds the shared values.
-- `modules/<unit>/` — one unit and one state key each (`cloudflare`, `argocd-install`, `argocd-configure`, `s3-backups`,
-  `signoz-alerts`, `signoz-dashboards`, `tailscale`); `modules/terragrunt.hcl` is the include-only stub every unit reaches
+- `modules/<unit>/` — one unit and one state key each (`cloudflare`, `argocd-install`, `argocd-configure`, `aws-cost`,
+  `s3-backups`, `signoz-alerts`, `signoz-dashboards`, `tailscale`); `modules/terragrunt.hcl` is the include-only stub every unit reaches
   `root.hcl` through. `argocd-install` is the cold-cluster ArgoCD seed: CI plans it but never applies it (see the
   seed-unit glossary entry).
 - `bootstrap/` — plain OpenTofu, not Terragrunt: state bucket, OIDC provider, plan roles and the apply role; hand-applied.
@@ -90,7 +90,7 @@ one line or use `run: |` — a plain scalar folds its continuations.
   still run under that repository's `default` project, which this tree cannot change.
 - **plan tailnet identity** — plan jobs join the tailnet as `tag:ci-plan`, separate from the
   `tag:ci` that apply and smoke use, so a branch plan does not sit in the deploy tag's ACL
-  position. `cloudflare` and `s3-backups` plans join no tailnet at all: their providers reach
+  position. `aws-cost`, `cloudflare` and `s3-backups` plans join no tailnet at all: their providers reach
   only public endpoints. The grant lives in `modules/tailscale/tailnet.hujson`; the credential
   that mints the nodes is the `TS_PLAN_OAUTH_*` pair, a client tagged `tag:ci-plan` **only** — a
   node may only ask for tags that match its credential's list exactly, so a client holding both
@@ -246,4 +246,3 @@ a generated file. Change the generating block and the next run produces the new 
   backend-less validate in each changed unit — see `docs/DEVELOPMENT.md` for the exact sequence.
 - **Docs stay current**: update `README.md`, `docs/ARCHITECTURE.md` and the affected unit README in
   the same change. A stale doc is a bug, and CI does not catch it.
-

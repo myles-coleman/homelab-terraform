@@ -83,9 +83,11 @@
 			],
 		},
 		{
+			// Sandbox dictation reaches the local Whisper HTTPS endpoint on
+			// bee-gpu-server through Tailscale Serve; 8080 remains Strata only.
 			"action": "accept",
 			"src":    ["tag:sandbox"],
-			"dst":    ["100.127.170.8:8080"],
+			"dst":    ["100.127.170.8:8080", "100.127.170.8:443"],
 		},
 		// 7. Allow the k3s nodes to reach Strata's model endpoint only.
 		//    A pod's traffic leaves as the node's own tailnet identity, and every
@@ -122,7 +124,8 @@
 		},
 		{
 			"src":    "tag:sandbox",
-			"accept": ["100.127.170.8:8080"],
+			"accept": ["100.127.170.8:8080", "100.127.170.8:443"],
+			"deny":   ["100.127.170.8:22"],
 		},
 		{
 			"src":    "tag:media-egress",

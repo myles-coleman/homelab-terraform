@@ -54,7 +54,7 @@ jobs:
         # Renovate's package declares `engines: node ^24.11.0 || ^26.13.0`.
         # The runner's default Node 22 lacks RegExp.escape, which Renovate calls
         # while loading managers, so it dies before doing any work.
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
 

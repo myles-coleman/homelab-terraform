@@ -17,6 +17,7 @@ dashboard cannot block the others:
 | `sandbox-runtime/` | Sandbox Runtime — pod and guest-node health, conntrack pressure, Squid denials |
 | `strata-endpoint/` | Strata Endpoint — GPU, Strata engine, vLLM latency and cache |
 | `agent-traces/` | Agent Traces — span volume/latency, uncaught errors, correlated logs |
+| `costs/` | Costs — AWS spend by service, OpenCode model spend, daily trend and monthly totals |
 
 ## Configuration
 
@@ -75,6 +76,15 @@ tofu fmt -check -recursive
 - **Squid assertions**: the denial panel can legitimately show zero. The smoke
   check therefore asserts that Squid logs are arriving, not that requests are
   being denied.
+- **Costs source**: the `costs` dashboard reads the gauges published by the
+  `cost-exporter` CronJob in `homelab-cluster`
+  (`manifests/cluster/signoz-k8s-infra/`). Daily panels show finished UTC days;
+  the month-to-date and last-month numbers are the latest summary sample. AWS
+  is Cost Explorer `UnblendedCost` by service; model cost is OpenCode Console
+  paid usage plus the $10/mo Go subscription amortised over each UTC month.
+  The exporter republishes the last 30 finished days, so every daily query uses
+  `time_aggregation = max` to collapse the duplicate samples inside a day
+  bucket. Every panel pins `last_1_month` because the exporter runs daily.
 
 ## Notification channels
 

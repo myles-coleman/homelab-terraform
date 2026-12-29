@@ -189,10 +189,12 @@ locals {
     "modules/argocd-configure",
     "modules/argocd-install",
     "modules/authentik",
+    "modules/aws-cost",
     "modules/cloudflare",
     "modules/s3-backups",
     "modules/signoz-alerts",
     "modules/signoz-dashboards/agent-traces",
+    "modules/signoz-dashboards/costs",
     "modules/signoz-dashboards/homelab-overview",
     "modules/signoz-dashboards/network-speeds",
     "modules/signoz-dashboards/pi5-thermal",
@@ -220,6 +222,12 @@ locals {
   backup_iam_policy             = "homelab-k3s-cluster-longhorn-backup-policy"
   vaultwarden_backup_iam_user   = "homelab-k3s-cluster-vaultwarden-backup-user"
   vaultwarden_backup_iam_policy = "homelab-k3s-cluster-vaultwarden-backup-policy"
+
+  # What modules/aws-cost creates, spelled out for the same reason: the cost
+  # exporter IAM user and its managed policy. Keep in sync with the
+  # `${cluster_name}-aws-cost-*` names in modules/aws-cost/main.tf.
+  aws_cost_iam_user   = "homelab-k3s-cluster-aws-cost-exporter"
+  aws_cost_iam_policy = "homelab-k3s-cluster-aws-cost-read-policy"
 
   # The metadata reads the aws_s3_bucket* resources perform on refresh, scoped to
   # one bucket each. The provider reads more than any single resource needs -
@@ -291,10 +299,9 @@ data "aws_iam_policy_document" "terraform_plan" {
   }
 
   # -------------------------------------------------------------------------
-  # modules/s3-backups is the only unit that talks to AWS, and its refresh needs
-  # the backup bucket's configuration plus the Longhorn and Vaultwarden backup
-  # users and policies. Everything below is attached to its role alone rather
-  # than to all the other units.
+  # modules/s3-backups and modules/aws-cost are the units that talk to AWS, and
+  # their refreshes need the resources they manage. Everything below is attached
+  # to those units' roles alone rather than to all the other units.
   # -------------------------------------------------------------------------
 
   dynamic "statement" {
@@ -340,6 +347,40 @@ data "aws_iam_policy_document" "terraform_plan" {
       resources = [
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.backup_iam_policy}",
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.vaultwarden_backup_iam_policy}",
+      ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "modules/aws-cost" ? [1] : []
+
+    content {
+      sid    = "ReadAwsCostIamUser"
+      effect = "Allow"
+      actions = [
+        "iam:GetUser",
+        "iam:ListAccessKeys",
+        "iam:ListAttachedUserPolicies",
+      ]
+      resources = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/${local.aws_cost_iam_user}",
+      ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.key == "modules/aws-cost" ? [1] : []
+
+    content {
+      sid    = "ReadAwsCostIamPolicy"
+      effect = "Allow"
+      actions = [
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
+        "iam:ListPolicyVersions",
+      ]
+      resources = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.aws_cost_iam_policy}",
       ]
     }
   }

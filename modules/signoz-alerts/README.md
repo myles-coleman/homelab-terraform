@@ -1,8 +1,9 @@
 # signoz-alerts
 
-Sandbox + Strata detection rules for SigNoz, managed with Terragrunt + OpenTofu
-using the official [`SignNoz/signoz`](https://registry.terraform.io/providers/SigNoz/signoz/latest)
-provider (v0.1.5).
+Cluster, sandbox, Strata, and storage detection rules for SigNoz, managed with
+Terragrunt + OpenTofu using the official
+[`SignNoz/signoz`](https://registry.terraform.io/providers/SigNoz/signoz/latest)
+provider (v0.1.7).
 
 This is a sibling of `signoz-dashboards`, not an extra unit inside it: alert
 rules and dashboards have separate lifecycles, and a broken alert should not
@@ -19,6 +20,19 @@ block a dashboard apply (or the reverse).
 | `squid_denied_egress` | Sandbox tried to egress to a host outside the Squid allowlist (only opencode.ai is allowed) | Squid container log `TCP_DENIED` |
 | `game_panel_authentik_credential_error` | Game panel Authentik JWT verification failing closed | `games-panel` log JSON with `event=credential_error` and `component=authentik` |
 | `game_panel_signoz_credential_error` | Game panel SigNoz viewer key missing/expired/rejected | `games-panel` log JSON with `event=credential_error` and `component=signoz` |
+| `node_not_ready` | Kubernetes node condition Ready is 0 | `k8s.node.condition_ready` from kubeletstats |
+| `node_memory_pressure` | Node available memory < 10% of allocatable | `k8s.node.memory.available` / `k8s.node.allocatable_memory` |
+| `node_filesystem_usage` | Node root filesystem > 85% used | `k8s.node.filesystem.available` / `k8s.node.filesystem.capacity` |
+| `pvc_usage_high` | Any PersistentVolumeClaim > 90% used | `k8s.volume.available` / `k8s.volume.capacity` with `k8s.volume.type=persistentVolumeClaim` |
+| `node_thermal_high` | Pi 5 CPU zone > 80 C | `node_thermal_zone_temp` from node_exporter |
+| `longhorn_volume_unhealthy` | Longhorn volume robustness degraded or faulted | `longhorn_volume_robustness{state=~"degraded|faulted"}` scraped from `longhorn-manager` pods |
+| `longhorn_backup_overdue` | Last successful Longhorn backup > 48h old or never | `time() - longhorn_volume_last_backup_at` scraped from `longhorn-manager` pods |
+
+Node/capacity and Longhorn rules use `homelab-alerts-discord`. Longhorn metrics
+require the `longhorn-manager` pod scrape annotations and the `longhorn-system`
+namespace allowlist in `homelab-cluster/manifests/cluster/signoz-k8s-infra/`.
+The node thresholds are chosen against current healthy levels (nodes sit near
+60% memory available and below 60 C; node2's past incident hit 79 MiB free).
 
 The rules reference the `homelab-alerts-discord` channel. That channel is managed
 by the `signoz-dashboards/homelab-overview` unit, which owns the notification-channel

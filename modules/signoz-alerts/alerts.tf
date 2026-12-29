@@ -526,3 +526,425 @@ resource "signoz_rule" "game_panel_signoz_credential_error" {
     signal   = "game-panel-signoz"
   }
 }
+
+# ── 5. Node NotReady ──────────────────────────────────────────────────────────
+# kubeletstats reports k8s.node.condition_ready as 1 for Ready and 0 otherwise.
+# A node that is NotReady may still hold workloads that have not been evicted;
+# alert before the eviction timeout hides the cause.
+resource "signoz_rule" "node_not_ready" {
+  alert          = "Kubernetes node is NotReady"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A node reports k8s.node.condition_ready below 1. Workloads on it may be evicted or unreachable; check node connectivity, kubelet, and disk or memory pressure."
+
+  annotations = {
+    summary     = "Kubernetes node is NotReady"
+    description = "k8s.node.condition_ready for {{$k8s.node.name}} is {{$value}}. Check the node's kubelet, network, and recent system logs."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "count"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "min by (\"k8s.node.name\") ({__name__=\"k8s.node.condition_ready\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "critical"
+            match_type      = "at_least_once"
+            op              = "below"
+            target          = 1
+            recovery_target = 1
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "critical"
+    signal   = "node-health"
+  }
+}
+
+# ── 6. Node memory pressure ───────────────────────────────────────────────────
+# Use available vs allocatable rather than raw usage: the kubelet's "usage"
+# includes reclaimable page cache and sits near 100% on healthy nodes (the
+# node2 page-cache incident had only 79 MiB actually available).
+resource "signoz_rule" "node_memory_pressure" {
+  alert          = "Node memory available below 10 percent"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "Node memory available is below 10 percent of allocatable memory. Scheduler pressure and kubelet starvation follow; identify the workload before it evicts critical pods."
+
+  annotations = {
+    summary     = "Node memory is nearly exhausted"
+    description = "Node {{$k8s.node.name}} has about {{$value}}% of allocatable memory in use (available below 10%). Check top pods and recent page-cache or workload growth on that node."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "percent"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "100 * (1 - max by (\"k8s.node.name\") ({__name__=\"k8s.node.memory.available\"}) / max by (\"k8s.node.name\") ({__name__=\"k8s.node.allocatable_memory\"}))"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 90
+            recovery_target = 90
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "node-capacity"
+  }
+}
+
+# ── 7. Node filesystem usage ──────────────────────────────────────────────────
+# kubeletstats reports nodefs available/capacity; alert at 85% used before the
+# kubelet DiskPressure threshold starts evicting pods.
+resource "signoz_rule" "node_filesystem_usage" {
+  alert          = "Node filesystem is over 85 percent used"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A node's filesystem has less than 15 percent free space. At 100 percent kubelet DiskPressure evicts pods and container logs/emptyDirs fail."
+
+  annotations = {
+    summary     = "Node filesystem is filling"
+    description = "Node {{$k8s.node.name}} is using about {{$value}}% of its filesystem capacity. Check images, logs, and emptyDirs on that node."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "percent"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "100 * (1 - max by (\"k8s.node.name\") ({__name__=\"k8s.node.filesystem.available\"}) / max by (\"k8s.node.name\") ({__name__=\"k8s.node.filesystem.capacity\"}))"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 85
+            recovery_target = 85
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "node-capacity"
+  }
+}
+
+# ── 8. PVC usage ──────────────────────────────────────────────────────────────
+# Generic guard for every PersistentVolumeClaim, complementing the tighter 80%
+# ClickHouse-specific rule in signoz-dashboards/homelab-overview. At 90% there
+# is still room to grow or migrate before the volume fills.
+resource "signoz_rule" "pvc_usage_high" {
+  alert          = "PersistentVolumeClaim is over 90 percent used"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A PersistentVolumeClaim has less than 10 percent free space. A full filesystem can make the workload fail writes and CrashLoop."
+
+  annotations = {
+    summary     = "PersistentVolumeClaim is nearly full"
+    description = "PVC {{$k8s.namespace.name}}/{{$k8s.persistentvolumeclaim.name}} is using about {{$value}}% of its capacity. Check the workload's data growth and expand or clean up the volume."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "percent"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "100 * (1 - max by (\"k8s.namespace.name\", \"k8s.persistentvolumeclaim.name\") ({__name__=\"k8s.volume.available\", \"k8s.volume.type\"=\"persistentVolumeClaim\"}) / max by (\"k8s.namespace.name\", \"k8s.persistentvolumeclaim.name\") ({__name__=\"k8s.volume.capacity\", \"k8s.volume.type\"=\"persistentVolumeClaim\"}))"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 90
+            recovery_target = 90
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "storage-capacity"
+  }
+}
+
+# ── 9. Pi 5 thermal ───────────────────────────────────────────────────────────
+# node_exporter reports CPU zone temperature in celsius. 80 C is the Pi 5 soft
+# throttle line (the Pi 5 Thermal dashboard marks 70 warm and 80 hot).
+resource "signoz_rule" "node_thermal_high" {
+  alert          = "Pi node CPU temperature above 80 C"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A node's thermal zone is at or above the Pi 5 throttling threshold. Sustained heat throttles CPU and stresses storage; check airflow, fan, and load."
+
+  annotations = {
+    summary     = "Node CPU temperature is high"
+    description = "Node {{$k8s_node_name}} reported {{$value}} C. Check the Pi 5 fan, airflow, and recent CPU load."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "celsius"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "max by (\"k8s_node_name\") ({__name__=\"node_thermal_zone_temp\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 80
+            recovery_target = 80
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "node-thermal"
+  }
+}
+
+# ── 10. Longhorn volume health ────────────────────────────────────────────────
+# Longhorn exports one series per robustness state per volume, valued 1 for the
+# current state. Any degraded or faulted volume means a replica is missing or
+# the volume is at risk. Longhorn metrics are scraped from every manager pod by
+# the signoz-k8s-infra otel-agent; see homelab-cluster's
+# manifests/cluster/longhorn/kustomization.yaml for the pod annotations and
+# manifests/cluster/signoz-k8s-infra/values.yaml for the namespace allowlist.
+resource "signoz_rule" "longhorn_volume_unhealthy" {
+  alert          = "Longhorn volume is degraded or faulted"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A Longhorn volume reports robustness degraded or faulted. Storage replication has lost a replica or the volume is at risk; check the node/disk and volume in Longhorn UI."
+
+  annotations = {
+    summary     = "Longhorn volume is degraded or faulted"
+    description = "Volume {{$pvc}} in namespace {{$pvc_namespace}} is {{$state}}. Check the Longhorn volume and the nodes holding its replicas."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "count"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "max by (\"pvc\", \"pvc_namespace\", \"state\") ({__name__=\"longhorn_volume_robustness\", \"state\"=~\"degraded|faulted\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 0
+            recovery_target = 0
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "storage-health"
+  }
+}
+
+# ── 11. Longhorn backups overdue ──────────────────────────────────────────────
+# longhorn_volume_last_backup_at is a Unix timestamp; the daily recurring job
+# runs at 02:00. Two missed days (48h) is the warning line, leaving time to
+# investigate before a restore would need older data. Volumes that have never
+# been backed up report 0 and immediately exceed the threshold.
+resource "signoz_rule" "longhorn_backup_overdue" {
+  alert          = "Longhorn volume backup is overdue"
+  alert_type     = "METRIC_BASED_ALERT"
+  rule_type      = "promql_rule"
+  schema_version = "v2alpha1"
+  description    = "A Longhorn volume's last successful backup is more than 48 hours old, or it has never been backed up. Check the backup-job RecurringJob, backup target S3 credentials, and Longhorn backup state."
+
+  annotations = {
+    summary     = "Longhorn backup is overdue"
+    description = "Volume {{$pvc}} in namespace {{$pvc_namespace}} last succeeded {{$value}} seconds ago (threshold 172800s / 48h). Check the Longhorn backup job and S3 target."
+  }
+
+  condition = {
+    composite_query = {
+      panel_type = "graph"
+      query_type = "promql"
+      unit       = "s"
+      queries = [
+        {
+          promql = {
+            type = "promql"
+            spec = {
+              name  = "A"
+              query = "min by (\"pvc\", \"pvc_namespace\") (time() - {__name__=\"longhorn_volume_last_backup_at\"})"
+            }
+          }
+        },
+      ]
+    }
+
+    selected_query_name = "A"
+    thresholds = {
+      basic = {
+        kind = "basic"
+        spec = [
+          {
+            name            = "warning"
+            match_type      = "at_least_once"
+            op              = "above"
+            target          = 172800
+            recovery_target = 172800
+            channels        = ["homelab-alerts-discord"]
+          },
+        ]
+      }
+    }
+  }
+
+  evaluation            = local.rolling_evaluation
+  notification_settings = local.notification_settings
+  labels = {
+    severity = "warning"
+    signal   = "backup"
+  }
+}

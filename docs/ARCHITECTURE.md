@@ -20,7 +20,7 @@ Units reach `root.hcl` through `modules/terragrunt.hcl`, which is the only inclu
 | `argocd-configure` | The ArgoCD `bootstrap` AppProject and Application that hand off to `homelab-cluster`. |
 | `aws-cost` | The read-only IAM user and policy for the cost exporter CronJob in `homelab-cluster`; `ce:GetCostAndUsage` only. |
 | `s3-backups` | The backup bucket (`longhorn-backups/` and `vaultwarden/` prefixes), lifecycle retention for Vaultwarden objects, and separate scoped IAM users/policies for Longhorn and Vaultwarden backups. |
-| `signoz-alerts` | SigNoz detection rules for node health/capacity, longhorn storage/backups, sandbox, Strata, game panel, and ClickHouse capacity. |
+| `signoz-alerts` | SigNoz detection rules for node health/capacity, longhorn storage/backups, certificate expiry/readiness (agent mTLS and wildcard), foundation pod failure states, sandbox, Strata, game panel, and ClickHouse capacity. |
 | `signoz-dashboards` | One dashboard per unit: cluster, network, thermal, sandbox runtime, Strata, agent traces, costs; owns the SigNoz notification channels. |
 | `tailscale` | The tailnet policy file (grants, tags, hosts) and the OAuth clients CI uses. |
 | `bootstrap/` | Plain OpenTofu, hand-applied: state bucket, GitHub OIDC provider, one plan role per unit, the apply role. |

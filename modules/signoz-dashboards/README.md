@@ -80,11 +80,17 @@ tofu fmt -check -recursive
   `cost-exporter` CronJob in `homelab-cluster`
   (`manifests/cluster/signoz-k8s-infra/`). Daily panels show finished UTC days;
   the month-to-date and last-month numbers are the latest summary sample. AWS
-  is Cost Explorer `UnblendedCost` by service; model cost is OpenCode Console
-  paid usage plus the $10/mo Go subscription amortised over each UTC month.
-  The exporter republishes the last 30 finished days, so every daily query uses
-  `time_aggregation = max` to collapse the duplicate samples inside a day
-  bucket. Every panel pins `last_1_month` because the exporter runs daily.
+  is Cost Explorer `UnblendedCost` by service; billed OpenCode cost is
+  balance-billed Console usage plus the $10/mo Go subscription amortised over
+  each UTC month. OpenCode Go-covered usage is covered by that subscription, so
+  its export list-price allowance value is tracked separately
+  (`cost.daily.go_usage.usd`) and the Go usage endpoint supplies rolling,
+  weekly, and monthly allowance percentages (`cost.go.allowance.percent`).
+  Billed panels filter on `cost.basis=paid` so pre-fix stored samples do not
+  inflate the totals. The exporter republishes the last 30 finished days, so
+  every daily query uses `time_aggregation = max` to collapse the duplicate
+  samples inside a day bucket. Every panel pins `last_1_month` because the
+  exporter runs daily.
 
 ## Notification channels
 

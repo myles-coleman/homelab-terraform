@@ -66,11 +66,14 @@ done
 end_ms="$(date +%s)000"
 start_ms="$(( end_ms - 3600000 ))"
 
-# One check per line: <dashboard>|<role>|<signal>|<filter>|<query>
+# One check per line: <dashboard>|<role>|<signal>|<filter>|<query>[|<window-minutes>]
 #
 #   signal  metrics | traces | logs
 #   filter  a v5 filter expression, or empty
 #   query   metrics: a metric name; traces/logs: an aggregation expression
+#   window  optional lookback in minutes; defaults to 60 (1 hour). Daily
+#           exporters need a wider window because their samples are not
+#           continuous.
 #
 # Filters must not contain a pipe.
 checks=(
@@ -94,11 +97,24 @@ checks=(
   # expression. Both require the cluster-side ingest spec to be live.
   "agent-traces|heartbeat|traces|deployment.environment = 'agent-sandbox'|count()"
   "agent-traces|principal|traces|deployment.environment = 'agent-sandbox'|p95(duration_nano)"
+  # Costs: the exporter is a daily CronJob, so its gauges are not continuous.
+  # The summary gauges are stamped at the exporter run; look back over the
+  # metric retention window instead of the default hour.
+  "costs|principal|metrics||cost.daily.usd|43200"
+  "costs|heartbeat|metrics||cost.month_to_date.usd|43200"
 )
 
 build_payload() {
   local signal="$1" filter="$2" query="$3" role="$4"
+  local start_ms="$5" end_ms="$6" step_interval
   local aggregations
+
+  # Keep the response small for the wider daily-exporter windows.
+  if [ $(( end_ms - start_ms )) -gt 86400000 ]; then
+    step_interval="3600s"
+  else
+    step_interval="60s"
+  fi
 
   if [ "$signal" = "metrics" ]; then
     if [ "$role" = "heartbeat" ]; then
@@ -116,6 +132,7 @@ build_payload() {
   jq -n \
     --arg signal "$signal" \
     --arg filter "$filter" \
+    --arg step "$step_interval" \
     --argjson aggregations "$aggregations" \
     --argjson start "$start_ms" \
     --argjson end "$end_ms" \
@@ -132,7 +149,7 @@ build_payload() {
                {
                  name: "A",
                  signal: $signal,
-                 stepInterval: "60s",
+                 stepInterval: $step,
                  aggregations: $aggregations
                }
                + (if $filter == "" then {} else { filter: { expression: $filter } } end)
@@ -147,14 +164,20 @@ fail=0
 matched=0
 
 for entry in "${checks[@]}"; do
-  IFS='|' read -r name role signal filter query <<<"$entry"
+  IFS='|' read -r name role signal filter query window <<<"$entry"
 
   if [ -n "$only" ] && [ "$only" != "$name" ]; then
     continue
   fi
   matched=$(( matched + 1 ))
 
-  payload="$(build_payload "$signal" "$filter" "$query" "$role")"
+  check_end_ms="$end_ms"
+  if [ -n "${window:-}" ]; then
+    check_start_ms="$(( check_end_ms - window * 60000 ))"
+  else
+    check_start_ms="$start_ms"
+  fi
+  payload="$(build_payload "$signal" "$filter" "$query" "$role" "$check_start_ms" "$check_end_ms")"
 
   if [ "$dry_run" -eq 1 ]; then
     printf '### %s %s (%s)\n%s\n' "$name" "$role" "$signal" "$payload"

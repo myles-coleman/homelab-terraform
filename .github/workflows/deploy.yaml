@@ -252,7 +252,7 @@ jobs:
       # (the kube API) or 10.0.0.99 through *.cowlab.org, which is only routable
       # over the tailnet. A unit missing from this list keeps the node: the
       # default is the safe one, so a public-only unit has to be added here.
-      NEEDS_TAILNET: ${{ !contains(fromJSON('["cloudflare","s3-backups","tailscale"]'), matrix.module) }}
+      NEEDS_TAILNET: ${{ !contains(fromJSON('["aws-cost","cloudflare","s3-backups","tailscale"]'), matrix.module) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6.1.0
@@ -306,9 +306,9 @@ jobs:
         if: env.NEEDS_TAILNET == 'true'
         run: scripts/fix-dns.sh
 
-      # Only the argocd-* modules use a kubeconfig-based provider. cloudflare,
-      # s3-backups and signoz-dashboards do not, so they should not depend on
-      # the KUBECONFIG secret.
+      # Only the argocd-* modules use a kubeconfig-based provider. aws-cost,
+      # cloudflare, s3-backups and signoz-dashboards do not, so they should not
+      # depend on the KUBECONFIG secret.
       - name: Setup kubeconfig
         if: startsWith(matrix.module, 'argocd-')
         run: |

@@ -102,7 +102,7 @@ resource "signoz_dashboard" "costs" {
                           },
                         ]
                         filter = {
-                          expression = ""
+                          expression = "cost.basis = 'paid'"
                         }
                         having = {
                           expression = ""
@@ -279,7 +279,7 @@ resource "signoz_dashboard" "costs" {
                           },
                         ]
                         filter = {
-                          expression = ""
+                          expression = "cost.basis = 'paid'"
                         }
                         having = {
                           expression = ""

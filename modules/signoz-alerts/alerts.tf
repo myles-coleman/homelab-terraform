@@ -38,10 +38,11 @@ locals {
     }
   }
 
-  # No notification channel is created here. The cluster has none configured;
-  # adding a webhook URL without the operator's endpoint would only create a
-  # permanently failing notification path. The rules still fire and appear in
-  # SigNoz's alert history, which is what the acceptance evidence needs.
+  # Rules reference the `homelab-alerts-discord` channel by display name. That
+  # channel is owned by signoz-dashboards/homelab-overview and points at the
+  # cluster-internal alert-relay Service, which translates SigNoz's Alertmanager
+  # webhook body into a Discord message for #homelab-alerts. Keep the display
+  # name in sync with that unit; the rules API only knows channels by name.
   notification_settings = {
     renotify = {
       enabled      = true
@@ -103,7 +104,7 @@ resource "signoz_rule" "sandbox_pod_restarted" {
             op              = "below"
             target          = 600
             recovery_target = 600
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -180,7 +181,7 @@ resource "signoz_rule" "strata_scrape_down" {
             op              = "below"
             target          = 1
             recovery_target = 1
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -258,7 +259,7 @@ resource "signoz_rule" "sandbox_telemetry_not_ready" {
             op              = "below"
             target          = 1
             recovery_target = 1
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -318,7 +319,7 @@ resource "signoz_rule" "sandbox_conntrack_pressure" {
             op              = "above"
             target          = 104858
             recovery_target = 104858
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -384,7 +385,7 @@ resource "signoz_rule" "squid_denied_egress" {
             op              = "above"
             target          = 0
             recovery_target = 0
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -450,7 +451,7 @@ resource "signoz_rule" "game_panel_authentik_credential_error" {
             op              = "above"
             target          = 0
             recovery_target = 0
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }
@@ -511,7 +512,7 @@ resource "signoz_rule" "game_panel_signoz_credential_error" {
             op              = "above"
             target          = 0
             recovery_target = 0
-            channels        = ["homelab-alerts-email"]
+            channels        = ["homelab-alerts-discord"]
           },
         ]
       }

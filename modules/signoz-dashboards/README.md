@@ -88,8 +88,16 @@ tofu fmt -check -recursive
 
 ## Notification channels
 
-SigNoz v0.139.0 does not serve `/api/v2/notification_channels`, so the provider's
-`signoz_notification_channel` resource cannot create channels. The
-`homelab-overview` unit references the email channel `homelab-alerts-email` by
-name; create it once in SigNoz under **Settings → Alert Channels**. SMTP is not
-configured yet, so the channel records firing state in the UI.
+The `homelab-overview` unit owns the notification channels and the ClickHouse
+capacity rule. The delivery path is `homelab-alerts-discord`, a webhook channel
+pointing at the cluster-internal `alert-relay` Service in `homelab-cluster`
+(`http://alert-relay.alert-relay.svc.cluster.local:8080/webhook`). The relay
+formats SigNoz's Alertmanager JSON into a Discord message for `#homelab-alerts`;
+the Discord webhook URL itself lives in Vaultwarden and never enters Terraform.
+The rules in `signoz-alerts` reference this channel by display name, so that
+name is a contract between the two units.
+
+The earlier `homelab-alerts-email` channel remains imported in state for
+continuity, but SigNoz emailing is disabled (`SIGNOZ_EMAILING_ENABLED=false`), so
+it is not a delivery path. SigNoz v0.149.0 serves the v2 channel API; the
+0.139.0 workaround is gone.

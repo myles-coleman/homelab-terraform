@@ -176,7 +176,7 @@ jobs:
           restore-keys: tofu-providers-
 
       - name: Install Terragrunt and OpenTofu
-        uses: gruntwork-io/terragrunt-action@v3.1.0
+        uses: gruntwork-io/terragrunt-action@v3.4.1
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}
@@ -269,7 +269,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install Terragrunt and OpenTofu
-        uses: gruntwork-io/terragrunt-action@v3.1.0
+        uses: gruntwork-io/terragrunt-action@v3.4.1
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}
@@ -522,7 +522,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install Terragrunt and OpenTofu
-        uses: gruntwork-io/terragrunt-action@v3.1.0
+        uses: gruntwork-io/terragrunt-action@v3.4.1
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}
@@ -578,7 +578,7 @@ jobs:
       #   cd modules/argocd-install && terragrunt apply
       # only to rebuild a cluster. Plan still covers the unit; apply does not.
       - name: Terragrunt Apply
-        uses: gruntwork-io/terragrunt-action@v3.0.2
+        uses: gruntwork-io/terragrunt-action@v3.4.1
         with:
           tg_version: ${{ env.tg_version }}
           tofu_version: ${{ env.tofu_version }}

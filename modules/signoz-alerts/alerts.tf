@@ -893,12 +893,17 @@ resource "signoz_rule" "longhorn_volume_unhealthy" {
 # runs at 02:00. Two missed days (48h) is the warning line, leaving time to
 # investigate before a restore would need older data. Volumes that have never
 # been backed up report 0 and immediately exceed the threshold.
+#
+# The SigNoz ClickHouse PVC is deliberately excluded from the shared Longhorn
+# backup job (homelab-cluster: it is high-churn observability telemetry whose
+# backup dominated S3 request cost); its last-backup timestamp therefore ages
+# out by design and must not page.
 resource "signoz_rule" "longhorn_backup_overdue" {
   alert          = "Longhorn volume backup is overdue"
   alert_type     = "METRIC_BASED_ALERT"
   rule_type      = "promql_rule"
   schema_version = "v2alpha1"
-  description    = "A Longhorn volume's last successful backup is more than 48 hours old, or it has never been backed up. Check the backup-job RecurringJob, backup target S3 credentials, and Longhorn backup state."
+  description    = "A Longhorn volume's last successful backup is more than 48 hours old, or it has never been backed up. Check the backup-job RecurringJob, backup target S3 credentials, and Longhorn backup state. The ClickHouse telemetry PVC is excluded by design."
 
   annotations = {
     summary     = "Longhorn backup is overdue"
@@ -916,7 +921,7 @@ resource "signoz_rule" "longhorn_backup_overdue" {
             type = "promql"
             spec = {
               name  = "A"
-              query = "min by (\"pvc\", \"pvc_namespace\") (time() - {__name__=\"longhorn_volume_last_backup_at\"})"
+              query = "min by (\"pvc\", \"pvc_namespace\") (time() - {__name__=\"longhorn_volume_last_backup_at\", \"pvc\"!=\"data-volumeclaim-template-chi-signoz-clickhouse-cluster-0-0-0\"})"
             }
           }
         },

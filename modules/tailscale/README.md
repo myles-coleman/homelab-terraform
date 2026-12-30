@@ -108,6 +108,15 @@ after the import is the review: importing an unchanged file must be a no-op.
   tags here, which removes the manual console step that plan-job isolation
   otherwise needs.
 
+## Game reverse proxy
+
+The EC2 game reverse proxy joins the tailnet with `tag:game-proxy`. The policy
+grants it only the two `games-node` NodePorts it forwards: TCP `30469`
+(Minecraft) and UDP `30211` (Palworld). Keep these ports in sync with
+`target_port` in `myles-coleman/game-proxies` `games.yaml`. Its Tailscale auth
+key lives in that repository's `TAILSCALE_AUTH_KEY` GitHub secret and is not
+managed here.
+
 ## Avoid locking the tailnet
 
 The policy file governs connectivity, not the control plane: an apply that

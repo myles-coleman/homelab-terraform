@@ -9,6 +9,7 @@
 		"tag:infrastructure": ["group:admin"],
 		"tag:sandbox":        ["group:admin"],
 		"tag:media-egress":   ["group:admin"],
+		"tag:game-proxy":     ["group:admin"],
 	},
 	"acls": [
 		// 1. Allow admins to access all Tailscale devices
@@ -116,6 +117,20 @@
 			"src":    ["tag:media-egress"],
 			"dst":    ["100.112.185.27:53"],
 		},
+		// 9. The EC2 game reverse proxy reaches only the games-node NodePorts
+		//    it forwards to: Minecraft TCP 30469 and Palworld UDP 30211.
+		{
+			"action": "accept",
+			"proto":  "tcp",
+			"src":    ["tag:game-proxy"],
+			"dst":    ["100.120.188.70:30469"],
+		},
+		{
+			"action": "accept",
+			"proto":  "udp",
+			"src":    ["tag:game-proxy"],
+			"dst":    ["100.120.188.70:30211"],
+		},
 	],
 	// Assertions the policy must keep satisfying. Tailscale evaluates these when
 	// the policy is applied: a failing test rejects the whole file, so a later
@@ -163,6 +178,19 @@
 		{
 			"src":  "tag:server",
 			"deny": ["10.0.0.150:22", "10.20.0.10:22", "10.30.0.10:22", "10.40.0.10:10088", "10.50.0.1:22"],
+		},
+		// The game proxy reaches only the forwarded game NodePorts on games-node.
+		{
+			"src":    "tag:game-proxy",
+			"proto":  "tcp",
+			"accept": ["100.120.188.70:30469"],
+			"deny":   ["100.120.188.70:22", "100.120.188.70:30211", "100.120.188.70:25575", "100.127.170.8:8080", "10.0.0.150:22"],
+		},
+		{
+			"src":    "tag:game-proxy",
+			"proto":  "udp",
+			"accept": ["100.120.188.70:30211"],
+			"deny":   ["100.120.188.70:30469", "100.120.188.70:25565", "100.112.185.27:53"],
 		},
 	],
 	"autoApprovers": {
